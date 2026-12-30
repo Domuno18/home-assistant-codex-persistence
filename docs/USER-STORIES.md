@@ -81,4 +81,6 @@ As a maintainer I want a repeatable release check that protects operators.
 
 - AC-024: A maintainer can verify an exact destination before transferring a
   ref. Conflicting fetch, push, visibility or release provenance blocks the
-  operation without printing the affected private name.
+  operation without printing the affected private name. A stale local ref
+  cannot suppress review of an incoming commit. Private identifiers in
+  previous file versions, messages and destination refs block publication.

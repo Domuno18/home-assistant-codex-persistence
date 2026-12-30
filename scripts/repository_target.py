@@ -10,6 +10,12 @@ import re
 import subprocess
 import sys
 from typing import NamedTuple
+from urllib.parse import unquote_to_bytes
+
+if __package__:
+    from .check_disclosure import categories, history, restricted_path
+else:
+    from check_disclosure import categories, history, restricted_path
 
 DEFINITION = "project-definition.json"
 
@@ -35,7 +41,14 @@ def identity(body: bytes) -> Target:
 
 
 def git(root: Path, *args: str) -> bytes:
-    return subprocess.check_output(["git", *args], cwd=root, stdin=subprocess.DEVNULL,
+    # A Git hook can export the invoking checkout's paths. Keep peer reads
+    # bound to their own repository and ignore replacement objects.
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE"):
+        env.pop(key, None)
+    return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=root,
+                                   env=env, stdin=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, timeout=30)
 
 
@@ -79,22 +92,81 @@ def check_visibility(target: Target) -> None:
         raise ValueError("unverified destination")
 
 
+OID = re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})")
+
+
+def remote_head(root: Path) -> str | None:
+    # A new ref has no previous ID. Use the verified server's default branch
+    # as a boundary, or inspect the entire history for an empty repository.
+    lines = git(root, "ls-remote", "origin", "HEAD").decode().splitlines()
+    if not lines:
+        return None
+    oid, ref = lines[0].split()
+    if len(lines) != 1 or ref != "HEAD" or not OID.fullmatch(oid) or not oid.strip("0"):
+        raise ValueError("unverified remote boundary")
+    return oid
+
+
+def private_marker(root: Path, target: Target) -> bytes:
+    peer = os.environ.get("HACP_PEER_REPO")
+    if not peer:
+        peer = git(root, "config", "--local", "--get", "hacp.privatePeer").decode().strip()
+    if not peer:
+        raise ValueError("private peer required")
+    other = Path(peer).resolve(strict=True)
+    if other == root or Path(git(other, "rev-parse", "--show-toplevel").decode().strip()).resolve() != other:
+        raise ValueError("separate peer repository required")
+    private = declared_target(other, private_only=True)
+    check_origin(other, private)
+    owner, name = private.slug.split("/")
+    project = json.loads((other / DEFINITION).read_bytes())["project"]["name"]
+    if owner + "/" + project != target.slug:
+        raise ValueError("unrelated private project")
+    return name.lower().encode()
+
+
+def check_public_data(marker: bytes, body: bytes) -> None:
+    once = unquote_to_bytes(body)
+    if (marker in body.lower() or marker in once.lower()
+            or marker in unquote_to_bytes(once).lower() or categories(body)):
+        raise ValueError("private data in public transfer")
+
+
+def check_public_history(root: Path, marker: bytes, tips: tuple[str, ...] = ()) -> None:
+    for name, body in history(root, tips):
+        if name is not None:
+            if restricted_path(name):
+                raise ValueError("private path in public transfer")
+            check_public_data(marker, name.encode())
+        else:
+            check_public_data(marker, body)
+
+
 def check_refs(root: Path, target: Target, lines) -> None:
+    marker = private_marker(root, target) if target.visibility == "public" else None
+    tips = set()
     for line in lines:
-        local_ref, oid, _, _ = line.split()
-        if not re.fullmatch(r"(?:[a-f0-9]{40}|[a-f0-9]{64})", oid):
+        local_ref, oid, remote_ref, previous = line.split()
+        if not OID.fullmatch(oid) or not OID.fullmatch(previous) or len(oid) != len(previous):
             raise ValueError("invalid object identity")
+        if marker:
+            check_public_data(marker, remote_ref.encode())
         if local_ref == "(delete)" and not oid.strip("0"):
             continue
-        if target != identity(git(root, "show", oid + ":" + DEFINITION)):
+        tip = git(root, "rev-parse", "--verify", oid + "^{commit}").decode().strip()
+        if target != identity(git(root, "show", tip + ":" + DEFINITION)):
             raise ValueError("ref belongs to a different project line")
-        # A merge may have the expected tip while adding another line's history.
-        # Inspect the incoming changes to the identity, including side parents.
-        changes = git(root, "log", "--full-history", "--format=%H", oid,
-                      "--not", "--remotes=origin", "--", DEFINITION)
-        for commit in changes.splitlines():
+        # Inspect every incoming commit, including side parents and commits
+        # without an identity. Never trust potentially stale local tracking refs.
+        prior = previous if previous.strip("0") else remote_head(root)
+        boundary = ["^" + prior] if prior else []
+        for commit in git(root, "rev-list", tip, *boundary).splitlines():
             if identity(git(root, "show", commit.decode() + ":" + DEFINITION)) != target:
                 raise ValueError("incoming history belongs to another project line")
+        # Keep the annotated tag object itself for the disclosure review.
+        tips.add(oid)
+    if marker and tips:
+        check_public_history(root, marker, tuple(sorted(tips)))
 
 
 def main() -> int:
@@ -114,9 +186,9 @@ def main() -> int:
             print(target.slug)
             return 0
         check_origin(root, target, tuple(args.hook) if args.hook else None)
+        check_visibility(target)
         if args.hook:
             check_refs(root, target, sys.stdin)
-        check_visibility(target)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
         print("BLOCK repository identity, transfer target or visibility unverified", file=sys.stderr)
         return 1

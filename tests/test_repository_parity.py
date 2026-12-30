@@ -75,6 +75,21 @@ class RepositoryParityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parity.compare(self.private, self.public)
 
+    def test_clean_release_rejects_private_identity_in_annotated_tag(self):
+        def git(root, *args):
+            subprocess.run(["git", "-c", "user.name=HACP Test", "-c",
+                            "user.email=test" + "@users.noreply.github.com", *args],
+                           cwd=root, check=True, capture_output=True)
+
+        for root, name in ((self.private, "archive-fixture"), (self.public, "example-product")):
+            git(root, "remote", "add", "origin", "https://github.com/ExampleOwner/" + name + ".git")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "Synthetic clean release")
+        self.assertEqual(parity.compare(self.private, self.public, clean=True), 4)
+        git(self.public, "tag", "-a", "sample", "-m", "Archive-Fixture")
+        with self.assertRaisesRegex(ValueError, "private data"):
+            parity.compare(self.private, self.public, clean=True)
+
     def test_historical_release_exceptions_leave_behavior_text_compared(self):
         for root, private in ((self.private, True), (self.public, False)):
             repository = "archive-fixture" if private else "example-product"

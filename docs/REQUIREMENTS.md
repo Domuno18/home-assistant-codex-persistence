@@ -123,4 +123,5 @@ selection. OPEN-REMOTE-001 tracks that unresolved behavior.
 - REQ-S-005 / AC-024 / TC-036 — Bind the private publishing helper and the
   maintainer pre-push hook to one declared destination and check its actual
   GitHub identity and visibility. Refuse ambiguous, mismatched and unverified
-  targets. Avoid reproducing private naming rules in the public product.
+  targets. Verify incoming commits against a remote boundary. Check public
+  history and ref names using the private identifier from the other checkout.

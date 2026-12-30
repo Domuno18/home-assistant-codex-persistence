@@ -89,7 +89,7 @@ any invariant violation --> BLOCK without destructive cleanup
 | DOM-R-023 | A Supervisor operation has exactly one local transport. An advertised socket is authoritative, even on failure. Only an absent advertisement permits the authenticated legacy route. | TC-033 |
 | DOM-R-024 | A diagnostic snapshot contains independent observations. Unavailable evidence stays unknown. An optional access-profile difference is advisory. A configured remote requires its managed command after persistence and a connected native service. | TC-034 |
 | DOM-R-025 | A product release contains product files only. Local operator data is outside both the product model and the support report. Published history and new release contents are separate review scopes. | TC-035 |
-| DOM-R-026 | The declared owner, repository, visibility and effective transfer destination must describe one repository. A private identifier comes from private metadata only. | TC-036 |
+| DOM-R-026 | The declared owner, repository, visibility and effective transfer destination must describe one repository. The destination supplies the history boundary. A private identifier comes from private metadata only and must be absent from public objects and ref names. | TC-036 |
 
 A **native rendezvous alias** is the persistent control-path symlink created by
 the original CLI. Its **physical socket** lives in a private host-local temporary

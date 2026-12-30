@@ -105,7 +105,8 @@ never part of a release.
    Inspect the artifact and manifest, verify their commit/version binding, and
    validate a clean extraction. Record private and public results separately.
 6. Run [destination verification](REPOSITORY-PARITY.md#destination-verification)
-   in both checkouts. Publish commits and the reviewed tag through explicit `git push`
+   in both checkouts. Keep `HACP_PEER_REPO` set for public pushes or configure
+   the local peer as documented there. Publish commits and the reviewed tag through explicit `git push`
    commands only after owner authorization. The administrative `publish.sh`
    helper publishes only the private branch. Select reviewed tags separately.
 7. Create the GitHub release with an explicit `gh release create` operation,

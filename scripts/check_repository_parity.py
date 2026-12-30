@@ -10,9 +10,9 @@ import stat
 import subprocess
 
 if __package__:
-    from .repository_target import DEFINITION, Target, check_origin, identity
+    from .repository_target import DEFINITION, Target, check_origin, check_public_history, identity
 else:
-    from repository_target import DEFINITION, Target, check_origin, identity
+    from repository_target import DEFINITION, Target, check_origin, check_public_history, identity
 
 PUBLIC_ORIGIN = "- [x] BL-008 — Project initialized with its own publication metadata."
 
@@ -85,6 +85,8 @@ def compare(private: Path, public: Path, *, clean: bool = False) -> int:
     # Read the private name from the private checkout only. Check it before
     # normalizing any approved metadata differences, including release URLs.
     private_name = left_target.slug.split("/")[1].lower().encode()
+    if clean:
+        check_public_history(public, private_name)
     for name in sorted(private_files):
         left, right = private / name, public / name
         a, b = left.lstat(), right.lstat()

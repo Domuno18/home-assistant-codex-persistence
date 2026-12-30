@@ -17,7 +17,8 @@ All notable public changes are documented here. Versions follow Semantic Version
   Reduce operator-specific details in shared documentation.
 - Check the exact repository and its live visibility before a maintainer
   transfer. Verify release links against their own line. Keep private repository
-  identifiers out of the public checker and examples.
+  identifiers out of the public checker and examples. Check incoming commits
+  against the remote and review historical files, messages and tag metadata.
 - The [1.x contract](docs/RELEASES.md) defines supported interfaces and
   [maintenance steps](docs/INSTALLATION.md#updating-the-hacp-maintenance-scripts-on-an-active-installation).
   No new login or runtime migration is required for a healthy 0.9.x installation.

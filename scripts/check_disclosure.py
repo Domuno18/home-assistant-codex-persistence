@@ -115,16 +115,27 @@ def categories(data: bytes) -> set[str]:
     return result
 
 
-def git(*args: str, data: bytes | None = None) -> bytes:
-    return subprocess.check_output(["git", *args], input=data, stderr=subprocess.DEVNULL)
+def git(*args: str, data: bytes | None = None, root: Path | None = None) -> bytes:
+    return subprocess.check_output(["git", "--no-replace-objects", *args],
+                                   cwd=root, input=data, stderr=subprocess.DEVNULL)
 
 
-def history():
+def history(root: Path | None = None, tips: tuple[str, ...] = ()):
+    """Read the exact selected objects, or all reachable objects and ref names."""
+    def read(*args: str, data: bytes | None = None) -> bytes:
+        return git(*args, data=data, root=root)
+
+    if read("rev-parse", "--is-shallow-repository").strip() != b"false":
+        raise ValueError("complete history required")
+    grafts = read("rev-parse", "--path-format=absolute", "--git-path", "info/grafts")
+    if Path(os.fsdecode(grafts.rstrip(b"\n"))).exists():
+        raise ValueError("original history required")
+    revisions = tips or ("--all",)
     # Raw commit and annotated tag objects include author/committer/tagger fields.
-    ids = git("rev-list", "--objects", "--all", "--no-object-names").splitlines()
+    ids = read("rev-list", "--objects", "--no-object-names", *revisions).splitlines()
     for pos in range(0, len(ids), 64):
         batch = ids[pos:pos + 64]
-        raw = git("cat-file", "--batch", data=b"\n".join(batch) + b"\n")
+        raw = read("cat-file", "--batch", data=b"\n".join(batch) + b"\n")
         offset = 0
         for expected in batch:
             end = raw.index(b"\n", offset)
@@ -139,9 +150,10 @@ def history():
         if offset != len(raw):
             raise ValueError("incomplete Git batch")
     # Include historical names and references even for unchanged file contents.
-    yield None, git("for-each-ref", "--format=%(refname)")
-    for tree in set(git("log", "--all", "--format=%T").splitlines()):
-        for name in git("ls-tree", "-r", "--name-only", "-z", tree.decode()).split(b"\0"):
+    if not tips:
+        yield None, read("for-each-ref", "--format=%(refname)")
+    for tree in set(read("log", "--format=%T", *revisions).splitlines()):
+        for name in read("ls-tree", "-r", "--name-only", "-z", tree.decode()).split(b"\0"):
             if name:
                 yield name.decode(), b""
 

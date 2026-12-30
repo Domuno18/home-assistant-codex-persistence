@@ -58,6 +58,21 @@ both publishing checkouts. Run `python3 scripts/repository_target.py` from
 each one. The verifier checks the effective fetch and push URLs and asks
 GitHub for that exact repository's name, owner and visibility. A missing or
 ambiguous response blocks publication. The pre-push hook checks the actual
-destination, each selected ref and incoming project identity changes.
-It requires authenticated GitHub CLI access
-for the selected target. Keep the two Git histories separate.
+destination and each selected ref. Every incoming commit must carry the
+expected project identity. For an update, Git supplies the old destination
+object ID. For a new ref the hook reads the verified remote's HEAD. Local
+tracking refs never establish this boundary. Use complete checkouts.
+
+For a public push, set `HACP_PEER_REPO` to the private checkout for that
+command or store its path in the public checkout's local Git configuration:
+
+```sh
+git config --local hacp.privatePeer /path/to/other-repository
+```
+
+The hook checks destination ref names, all selected historical files and
+paths, commit metadata and annotated tags for the private identifier and
+disclosure indicators. The clean release gate checks the entire reachable
+public history. A missing or unrelated peer blocks a public push. Keep the
+peer location outside tracked files. Use authenticated GitHub CLI access
+for the selected destination. Keep the two Git histories separate.

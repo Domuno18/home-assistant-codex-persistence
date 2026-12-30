@@ -123,4 +123,6 @@ stale-alias test does not replace a real beta.5 container-replacement test.
 
 - TC-036 checks synthetic repository identities, mismatched or multiple
   destinations, GitHub visibility, ref content, parity and error redaction.
+  Exercise stale tracking refs, side parents, incomplete history, replacement
+  objects, private names in old versions, paths, messages, tags and target refs.
   The tests use isolated repositories without network requests or real pushes.
