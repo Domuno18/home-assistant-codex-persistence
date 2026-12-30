@@ -58,6 +58,57 @@ class DisclosureTests(unittest.TestCase):
         self.assertTrue(categories(b"\x00"))
         self.assertTrue(categories(b"\xff"))
 
+    def test_service_keys_detected_in_standalone_checks(self):
+        for value in ("glpat-" + "x" * 20, "AKIA" + "0" * 16, "AIza" + "x" * 30,
+                      "xoxb-" + "x" * 10, "0" * 9 + ":AA" + "x" * 30,
+                      "eyJ" + "x" * 20, "sk_" + "x" * 20):
+            self.assertIn("service credential", categories(value.encode()))
+
+    def test_local_and_full_history_modes_check_annotated_tags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            for file in ("scripts/check_disclosure.py", "scripts/security-scan.sh",
+                         ".githooks/secret-patterns.sh"):
+                (root / file).parent.mkdir(exist_ok=True)
+                (root / file).write_bytes((CHECK.parents[1] / file).read_bytes())
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, check=True)
+
+            def scan(mode):
+                return subprocess.run(["bash", "scripts/security-scan.sh", mode], cwd=root,
+                                      env=env, capture_output=True, text=True, timeout=15)
+
+            git("init", "-q")
+            git("config", "user.name", "HACP Test")
+            git("config", "user.email", "test" + "@users.noreply.github.com")
+            git("commit", "--allow-empty", "-qm", "Synthetic history")
+            modes = ("--history", "--all-history")
+            for mode in modes:
+                self.assertEqual(scan(mode).returncode, 0)
+            marker = "glpat-" + "x" * 21
+            git("tag", "-a", "sample", "-m", marker)
+            for mode in modes:
+                result = scan(mode)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("service credential", result.stdout)
+                self.assertNotIn(marker, result.stdout + result.stderr)
+                self.assertNotIn("sample", result.stdout + result.stderr)
+
+    def test_shell_redacts_matches_and_preserves_exact_placeholders(self):
+        def scan(body):
+            return subprocess.run(["bash", "-c",
+                                   'source .githooks/secret-patterns.sh; scanne_strom "hidden"'],
+                                  cwd=CHECK.parents[1], text=True, input=body,
+                                  capture_output=True, timeout=10)
+        self.assertEqual(scan("-" + "0" * 9).returncode, 0)
+        marker = "glpat-" + "x" * 20
+        result = scan("-" + "0" * 9 + "\n" + marker)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(marker, result.stdout + result.stderr)
+        self.assertNotIn("hidden", result.stdout + result.stderr)
+
     def test_staged_bytes_and_old_commits_and_tag_messages(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

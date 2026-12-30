@@ -26,8 +26,11 @@ PLATZHALTER=(
 )
 
 scanne_strom() {
-  local label="$1" inhalt eintrag name regex roh rc treffer fund=0
-  inhalt=$(cat || true)
+  local inhalt eintrag name regex roh rc treffer platzhalter erlaubt fund=0
+  if ! inhalt=$(cat); then
+    echo "Security scan could not read input." >&2
+    return 2
+  fi
   for eintrag in "${SECRET_MUSTER[@]}"; do
     name="${eintrag%%|*}"
     regex="${eintrag#*|}"
@@ -37,12 +40,17 @@ scanne_strom() {
       return 2
     fi
     [ "$rc" -ne 0 ] && continue
-    treffer=$(printf '%s\n' "$roh" \
-      | grep -vxF -f <(printf '%s\n' "${PLATZHALTER[@]}") -- \
-      | sed '/^[[:space:]]*$/d' | sort -u | head -5 || true)
-    [ -z "$treffer" ] && continue
-    fund=1
-    printf '  %s: possible match (value and path withheld)\n' "$name"
+    while IFS= read -r treffer; do
+      erlaubt=0
+      for platzhalter in "${PLATZHALTER[@]}"; do
+        if [ "$treffer" = "$platzhalter" ]; then erlaubt=1; break; fi
+      done
+      if [ "$erlaubt" -eq 0 ]; then
+        fund=1
+        printf '  %s: possible match (value and path withheld)\n' "$name"
+        break
+      fi
+    done <<<"$roh"
   done
   return "$fund"
 }

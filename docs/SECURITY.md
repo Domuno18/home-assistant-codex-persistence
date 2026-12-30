@@ -202,6 +202,8 @@ version and reachable references checked at the time.
    identities. Keep runtime files, account data, logs and populated memories out.
 2. Run `./scripts/security-scan.sh --all` in a full checkout. This includes
    a disclosure check of reachable Git objects, names and annotated tags.
+   The local `--history` and `--all-history` options both review the entire
+   reachable history, including tags and older versions of deleted files.
    Review authorship separately. A public attribution and a GitHub-provided
    no-reply address are intentional publication metadata.
 3. Review links, examples, screenshots, release notes, workflow output and

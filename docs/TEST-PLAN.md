@@ -119,7 +119,9 @@ stale-alias test does not replace a real beta.5 container-replacement test.
   optional remote state, exit codes, disclosure limits and read-only behavior.
 - TC-035 rejects synthetic private paths in release fixtures. Review all new
   files, commit and tag identities, release notes and extracted assets. Record
-  earlier disclosures separately without republishing their contents.
+  earlier disclosures separately without republishing their contents. Both
+  history modes must reject a synthetic provider key in an annotated tag
+  without printing the key or its location.
 
 - TC-036 checks synthetic repository identities, mismatched or multiple
   destinations, GitHub visibility, ref content, parity and error redaction.

@@ -52,6 +52,11 @@ SIGNS = {
     "signed credential": r"\beyJ[a-z0-9_-]{8,}\.[a-z0-9_-]{6,}\.[a-z0-9_-]{6,}",
     "assigned credential": r"""(?<!\w)(?:access_token|refresh_token|client_secret|password|api_key|supervisor_token|webhook_id)["']?\s*[:=]\s*["']?[a-z0-9._~+/-]{12,}""",
     "provider credential": r"\b(?:gh[pousr]_[a-z0-9]{36,}|github_pat_[a-z0-9_]{22,}|sk-[a-z0-9_-]{20,})",
+    "service credential": (
+        r"(?:glpat-[a-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9a-z_-]{30,}|"
+        r"xox[baprs]-[a-z0-9_-]{10,}|[0-9]{7,13}:AA[a-z0-9_-]{30,}|"
+        r"eyJ[a-z0-9_-]{20,}|sk_[a-z0-9_-]{20,})"
+    ),
     "local paths": r"/(?:home|Users)/[a-z0-9_][a-z0-9_.-]+/|[a-z]:[\\/]Users[\\/][^\\/\s]+",
 }
 PATTERNS = [(label, re.compile(pattern, re.I)) for label, pattern in SIGNS.items()]

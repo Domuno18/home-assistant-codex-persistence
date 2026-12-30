@@ -4,6 +4,9 @@ cd "$(dirname "$0")/.."
 source .githooks/secret-patterns.sh
 
 MODE="${1:---working-tree}"
+export GIT_NO_REPLACE_OBJECTS=1
+# Keep both history entry points on the same full scan.
+if [ "$MODE" = --history ]; then MODE=--all-history; fi
 FUND=0
 TMP_DATEI=""
 
@@ -52,27 +55,13 @@ scan_staged() {
 }
 
 scan_history() {
-  local all="$1" branch bereich
-  git rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
-  if [ "$all" = "all" ]; then
-    bereich=(--all)
-    echo "Security-Scan: complete reachable history"
-  else
-    branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo main)
-    if git rev-parse -q --verify "origin/$branch" >/dev/null 2>&1; then
-      bereich=("origin/$branch..HEAD")
-    else
-      bereich=(HEAD)
-    fi
-    echo "Security-Scan: unpublished history"
-  fi
-
-  if git log --numstat --format= "${bereich[@]}" -- \
-      | grep -qE '^-[[:space:]]+-[[:space:]]+'; then
+  echo "Security-Scan: complete reachable history"
+  if git log --numstat --format= --all -- \
+      | grep -E '^-[[:space:]]+-[[:space:]]+' >/dev/null; then
     echo "  Binary file found in scanned history; clean or approve manually."
     FUND=1
   fi
-  if ! git log -p "${bereich[@]}" -- | scanne_strom "Git history"; then
+  if ! git log -p --all -- | scanne_strom "Git history"; then
     FUND=1
   fi
 }
@@ -80,11 +69,10 @@ scan_history() {
 case "$MODE" in
   --working-tree) scan_working_tree ;;
   --staged) scan_staged ;;
-  --history) scan_history pending ;;
-  --all-history) scan_history all ;;
+  --all-history) scan_history ;;
   --all)
     scan_working_tree
-    scan_history all
+    scan_history
     ;;
   *)
     echo "Usage: $0 [--working-tree|--staged|--history|--all-history|--all]"
