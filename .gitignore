@@ -69,3 +69,21 @@ Thumbs.db
 *.orig
 *.rej
 *~
+
+# Operator data and local service state
+.runtime/
+.state/
+.codex/
+.ssh/
+.storage/
+codex-home/
+core-knowledge/
+sessions/
+archived_sessions/
+auth.json
+hosts.yml
+*.jsonl
+*.db-*
+.git-credentials
+.netrc
+.npmrc

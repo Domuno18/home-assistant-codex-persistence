@@ -109,3 +109,18 @@ Fresh candidate validation passed; subsequent release and deployment outcomes ar
 [BETA-5-ACCEPTANCE.md](BETA-5-ACCEPTANCE.md). These requirements do not promise
 that a backend compatibility change repairs the client's automatic folder
 selection. OPEN-REMOTE-001 tracks that unresolved behavior.
+
+## Update compatibility and diagnostics
+
+| ID | Requirement | Acceptance and test |
+|---|---|---|
+| REQ-I-008 | Limit Supervisor access to reading this add-on and updating its options. Prefer the trusted Unix socket, reject redirects and never retry over another transport. Keep boot independent of the API. | AC-021, TC-033 |
+| REQ-O-008 | Provide a read-only update check with human, JSON and reduced support views, meaningful exit status and no disclosure of raw diagnostics. Keep the optional access profile separate. | AC-022, TC-034 |
+| REQ-S-004 | Exclude private runtime, local configuration and credential material from releases and review publication metadata and history for identifying information. | AC-023, TC-035 |
+
+## Publication identity
+
+- REQ-S-005 / AC-024 / TC-036 — Bind the private publishing helper and the
+  maintainer pre-push hook to one declared destination and check its actual
+  GitHub identity and visibility. Refuse ambiguous, mismatched and unverified
+  targets. Avoid reproducing private naming rules in the public product.

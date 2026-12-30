@@ -13,6 +13,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Check exact index bytes, tracked/unignored sources or all reachable Git
+# objects. No match value or path is printed on disclosure failures.
+case "$MODE" in
+  --working-tree|--staged|--all-history)
+    python3 -B scripts/check_disclosure.py "$MODE" ;;
+  --all)
+    python3 -B scripts/check_disclosure.py --working-tree
+    python3 -B scripts/check_disclosure.py --all-history ;;
+esac
+
 scan_working_tree() {
   echo "Security-Scan: working tree"
   if git rev-parse --git-dir >/dev/null 2>&1; then

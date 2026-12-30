@@ -104,10 +104,23 @@ The exact smoke results are in [BETA-4-ACCEPTANCE.md](BETA-4-ACCEPTANCE.md).
 The operator confirmed the complete sequence of creating a new chat in the
 correct explicitly chosen remote folder and then starting voice, as well as
 voice in an existing chat. This is an operator-reported client acceptance, not
-an automated or server-side reproduction. The supplied screenshot shows app
-version `1.2026.258`. Automatic home selection still fails on the reference
+an automated or server-side reproduction. Automatic home selection still fails on the reference
 phone; no Android, desktop, or general iOS compatibility result is inferred.
 
 The candidate's complete automated results, fresh runtime checks, and artifact
 verification belong to [BETA-5-ACCEPTANCE.md](BETA-5-ACCEPTANCE.md). A synthetic
 stale-alias test does not replace a real beta.5 container-replacement test.
+
+## Update compatibility and support
+
+- TC-033 exercises both clients with isolated Supervisor responses, socket-only
+  access, legacy authentication, invalid endpoints, redirects and no downgrade.
+- TC-034 checks diagnosis before and after simulated drift, unavailable evidence,
+  optional remote state, exit codes, disclosure limits and read-only behavior.
+- TC-035 rejects synthetic private paths in release fixtures. Review all new
+  files, commit and tag identities, release notes and extracted assets. Record
+  earlier disclosures separately without republishing their contents.
+
+- TC-036 checks synthetic repository identities, mismatched or multiple
+  destinations, GitHub visibility, ref content, parity and error redaction.
+  The tests use isolated repositories without network requests or real pushes.

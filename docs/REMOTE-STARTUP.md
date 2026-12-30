@@ -109,7 +109,6 @@ The reference operator confirmed the complete workaround: **create a new chat
 in the correct explicitly selected remote folder, then start voice in that
 chat**. Voice from an existing chat also works. These are operator-reported
 client results, not automated or server-side proof of the phone interaction.
-The supplied screenshot shows application version `1.2026.258`.
 
 Only automatic remote-home detection remains unsuccessful on the reference
 iPhone client. A client-side iOS cause is suspected but unproven, and other

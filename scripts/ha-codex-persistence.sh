@@ -7,10 +7,11 @@
 #   install  - run once after Codex and gh are installed and logged in
 #   boot     - runs automatically through Studio Code Server init_commands
 #   audit    - read-only verification
+#   doctor   - bounded readiness checks and a privacy-reduced support view
 
 set -u
 
-PROGRAM_VERSION=0.9.1
+PROGRAM_VERSION=1.0.0
 RUNTIME_ROOT=${HACP_RUNTIME_ROOT:-/data/codex-persistence}
 CODEX_SOURCE=${HACP_CODEX_SOURCE:-/root/.codex}
 GH_SOURCE=${HACP_GH_SOURCE:-/root/.config/gh}
@@ -908,17 +909,19 @@ validate_storage_rules() (
 codex_auth_status() (
     binary=$1
     root=$2
-    CODEX_HOME="$root" "$binary" login status >/dev/null 2>&1
+    shift 2
+    CODEX_HOME="$root" "$@" "$binary" login status >/dev/null 2>&1
 )
 
 github_auth_status() (
     binary=$1
     root=$2
+    shift 2
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
-    GH_CONFIG_DIR="$root" "$binary" auth status --hostname github.com --active \
+    GH_CONFIG_DIR="$root" "$@" "$binary" auth status --hostname github.com --active \
         >/dev/null 2>&1 || return 1
     credential_source=$(
-        GH_CONFIG_DIR="$root" "$binary" auth status \
+        GH_CONFIG_DIR="$root" "$@" "$binary" auth status \
             --hostname github.com \
             --active \
             --json hosts \
@@ -1700,62 +1703,79 @@ legacy_boot_command() {
 }
 
 
-supervisor_token_valid() {
-    token_value=${SUPERVISOR_TOKEN:-}
-    [ -n "$token_value" ] || return 1
-    invalid=$(printf '%s' "$token_value" | tr -d 'A-Za-z0-9._~=-') || return 1
-    [ -z "$invalid" ]
-}
-
-supervisor_curl_request() (
-    method=$1
-    url=$2
-    supervisor_token_valid || return 1
-    token_value=$SUPERVISOR_TOKEN
-    case "$method:$url" in
-        GET:http://supervisor/addons/self/info|\
-        POST:http://supervisor/addons/self/options) ;;
-        *) return 1 ;;
-    esac
-    if [ "$method" = POST ]; then
-        exec 3<&0
-    fi
-    unset SUPERVISOR_TOKEN
-
-    if [ "$method" = GET ]; then
-        printf 'header = "Authorization: Bearer %s"\n' "$token_value" |
-            curl -q \
-                --silent --show-error --fail \
-                --noproxy '*' --proto '=http' --no-location \
-                --connect-timeout 5 --max-time 20 --retry 0 \
-                --config - \
-                "$url"
+supervisor_transport() (
+    if [ "${SUPERVISOR_SOCKET+x}" = x ]; then
+        endpoint=/run/supervisor/api/supervisor.sock
+        [ "$SUPERVISOR_SOCKET" = "$endpoint" ] && [ -S "$endpoint" ] || return 1
+        part=$endpoint
+        while :; do
+            [ ! -L "$part" ] && [ "$(stat -c '%u' "$part" 2>/dev/null)" = 0 ] ||
+                return 1
+            mode=$(dir_mode "$part")
+            case "$mode" in ''|*[!0-7]*) return 1 ;; esac
+            [ "$((0$mode & 022))" -eq 0 ] || return 1
+            [ "$part" != / ] || break
+            part=$(dirname "$part") || return 1
+        done
+        printf '%s\n' socket
     else
-        printf 'header = "Authorization: Bearer %s"\n' "$token_value" |
-            curl -q \
-                --silent --show-error --fail \
-                --noproxy '*' --proto '=http' --no-location \
-                --connect-timeout 5 --max-time 20 --retry 0 \
-                --config - \
-                --request POST \
-                --header 'Content-Type: application/json' \
-                --data-binary @/proc/self/fd/3 \
-                "$url"
+        bearer=${SUPERVISOR_TOKEN:-}
+        case "$bearer" in ''|*[!A-Za-z0-9._~=-]*) return 1 ;; esac
+        printf '%s\n' legacy
     fi
 )
 
-supervisor_read_options() {
-    supervisor_response=$(
-        supervisor_curl_request GET http://supervisor/addons/self/info
-    ) || return 1
+supervisor_curl_request() (
+    method=$1
+    case "$method:$2" in
+        GET:info|POST:options) path=/addons/self/$2 ;;
+        *) return 1 ;;
+    esac
+    transport=$(supervisor_transport) || return 1
+    set -- -q --silent --show-error --fail \
+        --noproxy '*' --proto '=http' --no-location \
+        --connect-timeout 5 --max-time 20 --retry 0 \
+        --max-filesize 1048576 --write-out '%{http_code}'
+    case "$transport" in
+        socket)
+            url=http://localhost$path
+            set -- "$@" --unix-socket "$SUPERVISOR_SOCKET"
+            curl_config=
+            ;;
+        legacy)
+            url=http://supervisor$path
+            set -- "$@" --config -
+            curl_config="header = \"Authorization: Bearer $SUPERVISOR_TOKEN\""
+            ;;
+        *) return 1 ;;
+    esac
+    unset SUPERVISOR_TOKEN HASSIO_TOKEN
+    if [ "$method" = POST ]; then
+        exec 3<&0
+        set -- "$@" --request POST --header 'Content-Type: application/json' \
+            --data-binary @/proc/self/fd/3
+    fi
+    # Keep both the header and the options out of the process argument list.
+    reply=$(printf '%s\n' "$curl_config" | curl "$@" "$url" 2>/dev/null) || return 1
+    case "$reply" in
+        *200) printf '%s' "${reply%200}" ;;
+        *) return 1 ;;
+    esac
+)
+
+supervisor_read_info() {
+    supervisor_response=$(supervisor_curl_request GET info) || return 1
     printf '%s' "$supervisor_response" |
-        jq -e -S -c '
-            if .result == "ok" and (.data.options | type) == "object" then
-                .data.options
-            else
-                error("invalid Supervisor options response")
-            end
+        jq -e -s -c '
+            select(length == 1) | .[0] |
+            select(.result == "ok" and (.data.options | type) == "object") |
+            .data
         ' 2>/dev/null
+}
+
+supervisor_read_options() {
+    info=$(supervisor_read_info) || return 1
+    printf '%s' "$info" | jq -e -S -c '.options' 2>/dev/null
 }
 
 supervisor_startup_matches() {
@@ -1775,10 +1795,6 @@ supervisor_startup_matches() {
 }
 
 audit_addon_startup() {
-    if ! supervisor_token_valid; then
-        report BLOCK addon-config supervisor "valid SUPERVISOR_TOKEN unavailable"
-        return 1
-    fi
     options=$(supervisor_read_options) || {
         report BLOCK addon-config supervisor             "could not read strict Supervisor option snapshot"
         return 1
@@ -1799,11 +1815,6 @@ configure_addon_startup() {
         report WARN addon-config init_commands \
             "test/manual mode; add this command: $command_text"
         return 0
-    fi
-    if ! supervisor_token_valid; then
-        report BLOCK addon-config supervisor \
-            "valid SUPERVISOR_TOKEN unavailable"
-        return 1
     fi
 
     baseline=$(supervisor_read_options) || {
@@ -1865,14 +1876,14 @@ configure_addon_startup() {
         return 1
     response=$(
         printf '%s' "$post_body" |
-            supervisor_curl_request POST http://supervisor/addons/self/options
+            supervisor_curl_request POST options
     ) || {
         report BLOCK addon-config supervisor \
             "hardened Supervisor option update failed"
         return 1
     }
     if ! printf '%s' "$response" |
-        jq -e '.result == "ok"' >/dev/null 2>&1; then
+        jq -e -s 'length == 1 and .[0].result == "ok"' >/dev/null 2>&1; then
         report BLOCK addon-config supervisor \
             "Supervisor rejected the option update"
         return 1
@@ -2976,6 +2987,201 @@ audit_all() {
     return "$EXIT_CODE"
 }
 
+# doctor emits only fixed labels, state enums and validated version numbers.
+# Raw audit, Supervisor and native CLI output never reach a support report.
+doctor_private_file() (
+    [ -f "$1" ] && [ ! -L "$1" ] && [ "$(dir_mode "$1")" = "$2" ] &&
+        [ "$(stat -c '%h' "$1")" = 1 ] &&
+        { is_test_mode || [ "$(dir_owner "$1")" = 0:0 ]; }
+)
+
+doctor_remote_mode() (
+    state_file=$STATE_ROOT/remote.json
+    if ! path_exists "$state_file"; then
+        printf disabled
+        return
+    fi
+    doctor_private_file "$state_file" 600 &&
+        [ "$(wc -c < "$state_file")" -le 16384 ] || return 1
+    jq -ser '
+        select(length == 1) | .[0] |
+        if .enabled == false then "disabled"
+        elif .enabled == true and .cli == "native-managed-current" then "enabled"
+        else empty end
+    ' "$state_file"
+)
+
+doctor_remote_startup() (
+    expected="HACP_REMOTE=home-assistant-codex-persistence python3 $BOOTSTRAP_ROOT/hacp_remote.py boot --runtime-root $RUNTIME_ROOT"
+    jq -e --arg expected "$expected" --arg mode "$1" '
+        [.init_commands[] | select(contains("HACP_REMOTE=home-assistant-codex-persistence")
+                                   or contains("hacp_remote.py boot"))] as $managed |
+        if $mode == "disabled" then $managed == []
+        elif $mode == "enabled" then
+            $managed == [$expected] and .init_commands[1] == $expected and
+            (.packages | type == "array" and index("python3") != null and index("procps") != null)
+        else false end
+    ' >/dev/null
+)
+
+doctor_remote_status() (
+    helper=$BOOTSTRAP_ROOT/hacp_remote.py
+    doctor_private_file "$helper" 700 || return 1
+    # Native status reports a nonzero exit code for a disconnected daemon.
+    value=$(timeout -k 2 12 python3 -I -B "$helper" status --runtime-root "$RUNTIME_ROOT")
+    code=$?
+    [ "$code" -le 1 ] || return 1
+    printf '%s' "$value" | jq -ser --argjson code "$code" '
+        select(length == 1) | .[0] |
+        if .daemon == "running" and .connection == "connected" and $code == 0 then "connected"
+        elif .daemon == "running" and .connection == "connecting" then "connecting"
+        elif .daemon == "running" and (.connection == "disabled" or .connection == "errored") then "disconnected"
+        elif .daemon == "stale" or .daemon == "stopped" or .daemon == "unreachable" then .daemon
+        else empty end
+    '
+)
+
+doctor_addon_summary() {
+    jq -ec '
+        def version: if type == "string" and length <= 32 and
+            test("^[0-9]+[.][0-9]+[.][0-9]+\\z") then . else null end;
+        {installed: (.version | version), latest: (.version_latest | version),
+         state: (if .state == "started" then "started"
+                 elif .state == "stopped" or .state == "error" then .state
+                 else "unknown" end),
+         protection: (if .protected == true then "enabled"
+                      elif .protected == false then "disabled" else "unknown" end),
+         update: (if .update_available == true then "available"
+                  elif .update_available == false then "current" else "unknown" end)}
+    '
+}
+
+doctor_collect() (
+    runtime=unknown
+    codex_login=unknown
+    github_login=unknown
+    access=unknown
+    startup=unknown
+    mode=unknown
+    remote=unknown
+    addon='{"installed":null,"latest":null,"state":"unknown","protection":"unknown","update":"unknown"}'
+
+    # Read options once. Avoid passing Supervisor credentials to other tools.
+    info=$(supervisor_read_info) || info=
+    unset SUPERVISOR_TOKEN HASSIO_TOKEN
+    export GH_NO_UPDATE_NOTIFIER=1 GH_NO_EXTENSION_UPDATE_NOTIFIER=1 GH_PROMPT_DISABLED=1
+    if command -v timeout >/dev/null 2>&1; then
+        runtime=failed
+        if HACP_CHECK_AUTH=NO HACP_CHECK_ADDON_CONFIG=NO HACP_CHECK_CODEX_ACCESS=NO \
+            timeout -k 2 45 sh "$SCRIPT_PATH" audit >/dev/null &&
+            doctor_private_file "$BOOTSTRAP_SCRIPT" 700 &&
+            sh -n "$BOOTSTRAP_SCRIPT" && cmp -s "$SCRIPT_PATH" "$BOOTSTRAP_SCRIPT"; then
+            runtime=ok
+            if codex_auth_status "$CODEX_TOOL" "$CODEX_TARGET" timeout -k 2 15; then
+                codex_login=recognized
+            else
+                codex_login=failed
+            fi
+            if github_auth_status "$GH_TOOL" "$GH_TARGET" timeout -k 2 15; then
+                github_login=valid
+            else
+                github_login=failed
+            fi
+            if codex_access_profile_matches "$CODEX_TARGET/config.toml"; then
+                access=matches
+            else
+                access=different_or_unset
+            fi
+            mode=$(doctor_remote_mode) || mode=invalid
+            case "$mode" in
+                enabled) remote=$(doctor_remote_status) || remote=unknown ;;
+                disabled) remote=disabled ;;
+                *) remote=invalid ;;
+            esac
+        fi
+    fi
+    if [ -n "$info" ]; then
+        addon=$(printf '%s' "$info" | doctor_addon_summary) || return 1
+        options=$(printf '%s' "$info" | jq -ec '.options') || return 1
+        if ! supervisor_startup_matches "$options"; then
+            startup=boot_mismatch
+        elif [ "$mode" != unknown ]; then
+            if printf '%s' "$options" | doctor_remote_startup "$mode"; then
+                startup=ok
+            else
+                startup=remote_mismatch
+            fi
+        fi
+    fi
+    jq -n --arg version "$PROGRAM_VERSION" --arg runtime "$runtime" \
+        --arg codex "$codex_login" --arg github "$github_login" --arg access "$access" \
+        --arg startup "$startup" --arg remote "$remote" --argjson addon "$addon" '
+        {schema: 1, hacp: $version, persistence: $runtime, codex_login: $codex,
+         github_login: $github, startup: $startup, remote: $remote, addon: $addon,
+         access_profile: $access} |
+        .result = (if .persistence != "ok" or .codex_login != "recognized" or
+                      .github_login != "valid" or .startup != "ok" or .addon.state != "started"
+                      or (.remote != "disabled" and .remote != "connected") then "blocked"
+                   elif .access_profile != "matches" or .addon.protection != "enabled"
+                      or .addon.update != "current" or .addon.installed == null or .addon.latest == null
+                   then "review" else "ok" end)
+    '
+)
+
+doctor_render() {
+    case "$1" in
+        --json) jq -e . ;;
+        --share)
+            # Fixed categories only. No versions, policy, addresses or remote mode.
+            jq -er '
+                def result($good): if $good then "ok" else "check" end;
+                "HACP support 1",
+                "Persistence   \(result(.persistence == "ok"))",
+                "Sign-in       \(result(.codex_login == "recognized" and .github_login == "valid"))",
+                "Supervisor    \(result(.addon.state == "started"))",
+                "Startup       \(result(.startup == "ok"))",
+                "Services      \(result(.remote == "connected" or .remote == "disabled"))"
+            ' ;;
+        human)
+            jq -er '
+                "HACP \(.hacp)   \(.result | ascii_upcase)",
+                "Studio Code Server   \(.addon.installed // "unknown")    Latest   \(.addon.latest // "unknown")    \(.addon.update)",
+                "Add-on              \(.addon.state)    Protection   \(.addon.protection)",
+                "Persistence         \(.persistence)",
+                "Startup order       \(.startup)",
+                "Codex login cache   \(.codex_login)    GitHub login   \(.github_login)",
+                "Remote              \(.remote)",
+                "Optional profile    \(.access_profile)",
+                (if .persistence == "unknown" then "Install timeout to enable bounded checks."
+                 elif .persistence != "ok" then "Run audit locally and verify the installed bootstrap against the release."
+                 else empty end),
+                (if .addon.state != "started" then "Check the app and Supervisor API from the Studio Code Server terminal." else empty end),
+                (if .startup == "boot_mismatch" then "Check that the managed boot command is first and appears only once."
+                 elif .startup == "remote_mismatch" then "Check remote opt-in, the second startup command, python3 and procps."
+                 else empty end),
+                (if .codex_login == "failed" then "Check Codex login status locally." else empty end),
+                (if .github_login == "failed" then "Check connectivity and GitHub CLI sign-in locally." else empty end),
+                (if .remote != "disabled" and .remote != "connected" and .persistence == "ok"
+                 then "Inspect the native Remote status and configuration before starting it." else empty end),
+                (if .access_profile == "different_or_unset" then "Review the optional profile only if you use it. No permissions changed." else empty end),
+                (if .addon.protection != "enabled" then "Review protection in Home Assistant." else empty end),
+                (if .addon.update == "available" then "Verify a backup, update in Home Assistant, then run doctor again."
+                 elif .addon.update == "unknown" or .addon.installed == null or .addon.latest == null
+                 then "Check version and update availability in Home Assistant." else empty end)
+            ' ;;
+    esac
+}
+
+doctor() (
+    command -v jq >/dev/null 2>&1 || { printf '%s\n' "doctor requires jq" >&2; return 1; }
+    snapshot=$(doctor_collect 2>/dev/null) || {
+        printf '%s\n' "Could not collect diagnostics. Run audit locally." >&2
+        return 1
+    }
+    printf '%s' "$snapshot" | doctor_render "$1" || return 1
+    printf '%s' "$snapshot" | jq -e '.result == "ok" or .result == "review"' >/dev/null
+)
+
 usage() {
     printf '%s\n' \
         "Home Assistant Codex Persistence $PROGRAM_VERSION" \
@@ -2988,6 +3194,9 @@ usage() {
         "" \
         "Explicit container-access activation (new Codex sessions):" \
         "  HACP_RUNTIME_ROOT=/persistent/path HACP_CODEX_CONTAINER_ACCESS=YES $0 configure-access" \
+        "" \
+        "Read-only diagnostics:" \
+        "  HACP_RUNTIME_ROOT=/persistent/path $0 doctor [--json | --share]" \
         "" \
         "Read-only check:" \
         "  HACP_RUNTIME_ROOT=/persistent/path HACP_CHECK_CODEX_ACCESS=YES $0 audit"
@@ -3024,6 +3233,14 @@ case "${1:-}" in
             exit 2
         }
         audit_all
+        exit $?
+        ;;
+    doctor)
+        case "$#:${2:-}" in
+            1:) doctor human ;;
+            2:--json|2:--share) doctor "$2" ;;
+            *) printf '%s\n' "Usage: doctor [--json | --share]" >&2; exit 2 ;;
+        esac
         exit $?
         ;;
     --version)

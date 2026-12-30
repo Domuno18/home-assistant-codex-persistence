@@ -60,3 +60,25 @@ the add-on container as the outer boundary and keeping approvals with the user.
   changing add-on protection or unrelated Codex settings. A confirmed install
   removes only the exact retired HACP `rm -rf` startup command, and read-only
   audit detects access-profile or startup-command drift without repairing it.
+
+## US-005 — Keep updating the original editor
+
+As an operator I want to keep using the normal Home Assistant update action
+and verify my setup after a container replacement without changing the editor.
+
+- AC-021: Use the advertised Supervisor socket without sending a bearer header.
+  A bad socket fails closed. Legacy installations without a socket still work.
+- AC-022: One read-only command checks persistence, sign-in state, startup and
+  optional remote connectivity. It distinguishes missing evidence from failure,
+  offers recovery steps and has a support view with no local identifiers.
+
+## US-006 — Share only product information
+
+As a maintainer I want a repeatable release check that protects operators.
+
+- AC-023: Reject private runtime files in packages. Check current files, Git
+  metadata, history and release material separately. Use synthetic examples.
+
+- AC-024: A maintainer can verify an exact destination before transferring a
+  ref. Conflicting fetch, push, visibility or release provenance blocks the
+  operation without printing the affected private name.

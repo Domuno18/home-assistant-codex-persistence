@@ -2,13 +2,33 @@
 
 ## Current status
 
-`0.9.1` is a stable diagnostic hotfix for `0.9.0`. It corrects how HACP
-reports the scope of its access-profile check. The check reads stored
-configuration. On the reference installation, the authenticated persistence and
-startup audit passed and native Remote remained connected. The optional
-access-profile audit reported a mismatch in the stored approval policy. A worker
-that requests its own sandbox must verify its effective permissions separately.
-See the [audit and worker procedures](INSTALLATION.md#verify-the-stored-access-defaults).
+**1.0.0** is the first major compatibility release. Earlier regular releases
+0.9.0 and 0.9.1 remain available. Historical beta records identify the actual
+versions tested at the time. The [8.0.0 record](REFERENCE-UPDATE-8.0.0.md)
+distinguishes editor update, HACP deployment and live acceptance.
+
+## 1.x compatibility contract
+
+- Preserve the active runtime layout, custom root and workspace settings,
+  existing sign-ins and the managed first boot command. A breaking layout
+  change requires a major release with migration and rollback guidance.
+- Keep `install`, `boot`, `audit`, `configure-access` and the optional native Remote
+  entry points. Continue to require explicit activation for mutating operations.
+  The original editor, extensions and native managed CLI retain their update paths.
+- Keep `doctor --json` schema 1 field meanings and exit status within 1.x. Clients
+  should tolerate additional fields. Human and support output are for people.
+- Support is capability-based. The Supervisor adapter requires a trusted local
+  socket or, on legacy systems, the app's authenticated HTTP endpoint. Boot
+  requires neither. Remote depends on a compatible original CLI and Python.
+- The contract covers HACP behavior. The availability of an upstream service,
+  client permission settings, token lifetime, account features, native memory
+  recall and third-party platform releases are outside HACP's control.
+
+Follow the [active installation procedure](INSTALLATION.md#updating-the-hacp-maintenance-scripts-on-an-active-installation)
+when moving from 0.9.x. Keep the prior verified HACP files for rollback.
+The 0.9.1 access diagnostic remains available through the optional strict audit.
+
+## Earlier releases
 
 `0.9.0` was the regular release for the runtime-layout diagnostic and
 Python 3.14 Remote endpoint compatibility. It follows `0.9.0-beta.6`. The
@@ -36,9 +56,9 @@ Versions follow `MAJOR.MINOR.PATCH` with optional prerelease identifiers.
 Beta means real-world testing is welcome, but operators must expect incomplete
 platform coverage and possible migration work before a later release.
 
-## Beta release gate
+## Release gate
 
-Before publishing a beta:
+Before publishing a stable release or beta, complete these checks.
 
 1. Finish the English public-documentation review.
 2. Run `./scripts/validate.sh` and
@@ -47,10 +67,9 @@ Before publishing a beta:
    contain no credentials, sessions, databases, populated memories, or private
    metadata.
 4. Obtain one independent installation report if practical.
-5. Record explicit owner approval for the beta and repository visibility.
+5. Record explicit owner approval for the release and repository visibility.
 
-The absence of independent feedback may be accepted as a documented beta risk,
-but it must not be silently presented as broad compatibility evidence.
+Document the limits of independent feedback and platform coverage for each release.
 
 ## Public repository assessment
 
@@ -80,11 +99,15 @@ never part of a release.
    environment variable. This selects a private candidate; it grants no public
    publication permission. The permitted metadata/provenance exceptions are
    defined in [REPOSITORY-PARITY.md](REPOSITORY-PARITY.md).
-5. Inspect the artifact and manifest, verify their commit/version binding, and
+5. The build verifies the manifest and package before creating an annotated
+   tag. Also inspect the release notes using
+   `python3 scripts/check_disclosure.py --stdin < "$NOTES_FILE"`.
+   Inspect the artifact and manifest, verify their commit/version binding, and
    validate a clean extraction. Record private and public results separately.
-6. Publish public commits and the reviewed tag through explicit `git push`
+6. Run [destination verification](REPOSITORY-PARITY.md#destination-verification)
+   in both checkouts. Publish commits and the reviewed tag through explicit `git push`
    commands only after owner authorization. The administrative `publish.sh`
-   helper is private-only and must not be used to publish the public repository.
+   helper publishes only the private branch. Select reviewed tags separately.
 7. Create the GitHub release with an explicit `gh release create` operation,
    using the matching `CHANGELOG.md` section and verified artifacts. Use
    `--prerelease` for versions with a prerelease suffix only. Inspect the

@@ -11,7 +11,8 @@ recovery guide. The README provides only a concise project introduction.
 - Use a non-critical Home Assistant system or make an appropriate backup.
 - Confirm that `/data`, `/config`, or `/share` is persistent on your setup.
 - Do not place the private runtime inside this or any other Git checkout.
-- Do not run the installer while any Codex chat or process is open.
+- Close Codex for an initial migration. A healthy existing runtime supports
+  the separate [maintenance procedure](#updating-the-hacp-maintenance-scripts-on-an-active-installation).
 - Never paste authentication files, session data, or a populated memory file
   into an issue.
 
@@ -77,7 +78,7 @@ The default runtime is `/data/codex-persistence`. To use a different narrow
 persistent location:
 
 ```sh
-HACP_RUNTIME_ROOT=/config/Codex/.runtime \
+HACP_RUNTIME_ROOT=/config/example-hacp \
 HACP_INSTALL_OK=YES \
 sh ./scripts/ha-codex-persistence.sh install
 ```
@@ -139,14 +140,10 @@ If the profile remains restricted, inspect the client selection and any managed
 requirements; restarting the container does not prove those overrides changed.
 
 Filesystem access and approval behavior are separate. HACP sets `on-request`
-and `approvals_reviewer = "user"`, not `never`. These settings do not guarantee
-a confirmation before every command: commands already allowed by Full access
-can run directly. A client permission preset can also change approval behavior.
-In the reference remote check, the client supplied unrestricted access with
-`approval_policy = "never"`; this was the operator's client selection, not an
-HACP setting or a demonstrated requirement. Record the effective profile and
-approval policy separately. Broad technical access does not expand the task
-the operator authorized.
+and `approvals_reviewer = "user"` when the optional profile is explicitly
+activated. Commands allowed by the client can run without an extra prompt.
+Verify effective permissions separately. Technical access never expands the
+scope authorized by the operator.
 
 Official background: [Codex approvals and container sandboxing](https://learn.chatgpt.com/docs/agent-approvals-security).
 
@@ -223,9 +220,70 @@ A healthy result ends with `OK result active`.
 For a custom runtime, invoke the bootstrap script below that root. Audit is
 read-only and can be repeated after a restart, host reboot, or add-on update.
 
+## Diagnosing an update
+
+Use the installed 1.x bootstrap in the Studio Code Server terminal. Substitute
+your actual runtime root. Keep existing custom workspace, Git configuration
+and memory settings. `doctor` needs `timeout` and the normal bootstrap tools.
+Remote checks also need Python when Remote startup is enabled.
+
+```sh
+export HACP_RUNTIME_ROOT=/data/codex-persistence
+sh "$HACP_RUNTIME_ROOT/bootstrap/ha-codex-persistence.sh" doctor
+sh "$HACP_RUNTIME_ROOT/bootstrap/ha-codex-persistence.sh" doctor --json
+sh "$HACP_RUNTIME_ROOT/bootstrap/ha-codex-persistence.sh" doctor --share
+```
+
+Choose one view per invocation. Each runs the same checks. No report is
+uploaded or saved. The local view includes actionable advice. The support
+view shows only five coarse check results. Review it before sharing.
+
+1. Before an update, verify an encrypted backup and run `doctor`. Inspect
+   missing startup commands, failed sign-in checks or unsafe state first.
+2. Use Home Assistant's normal Studio Code Server update. Allow startup to
+   complete, reconnect and run the same check. HACP never patches the image.
+3. Check that the existing session resumes. If Remote is enabled, verify it in
+   the controlling client. A connected daemon cannot establish chat permissions.
+
+| Result | Exit | Meaning |
+|---|---:|---|
+| `ok` | 0 | All required checks passed with no advisory. |
+| `review` | 0 | Required checks passed. Check the update, protection, version information or optional profile. |
+| `blocked` | 1 | At least one required check failed or could not be completed. Use the local hints and `audit`. |
+| Invalid arguments | 2 | Select a single view. |
+
+The JSON object uses `schema: 1`. Its fields are `hacp`, `result`, `persistence`,
+`codex_login`, `github_login`, `startup`, `remote`, `access_profile` and `addon`.
+The last object contains `installed`, `latest`, `state`, `protection` and `update`.
+Unknown versions are null. The Supervisor's explicit update flag determines
+availability. Unavailable evidence stays unknown. Consumers should check the
+process exit code before parsing. A missing dependency can prevent JSON output.
+
+The Codex check recognizes the local login cache. GitHub status needs a
+network connection. Remote status checks only the local native control endpoint.
+The profile check compares stored defaults with the optional HACP profile.
+A deliberate difference is advisory. Run the separate strict access audit
+if that profile is required. Do not change access just to clear a diagnostic.
+
+If the Supervisor advertises a socket, HACP uses only that trusted endpoint.
+An unavailable socket blocks the operation. Check that you are in the app
+terminal and that the app started correctly. Do not unset the variable to
+force a legacy request. On older installations without the variable HACP
+uses the legacy Supervisor credential supplied by the app.
+
 ## Normal operation
 
 ### Updating the HACP maintenance scripts on an active installation
+
+Moving from a healthy 0.9.x installation to 1.0.0 keeps the same layout.
+Use the archive and manifest from the same repository and a trusted copy
+of the verification scripts. Obtain the expected commit from the reviewed
+tag in that repository. Both repositories have their own commit and hash.
+
+```sh
+python3 scripts/verify_release.py "$ARCHIVE" "$MANIFEST" \
+  --version 1.0.0 --commit "$EXPECTED_COMMIT"
+```
 
 For an already-active, healthy HACP runtime, the installer can refresh its bootstrap
 and explicitly enabled remote launcher without migrating the runtime or
@@ -253,6 +311,13 @@ active generation and preserves persisted tools/state. If that verification
 blocks, investigate without bypassing the guard. This maintenance path does
 not restart an existing native daemon or claim a new container-lifecycle pass.
 Close all Codex processes for initial installation or actual runtime migration.
+After maintenance, run [doctor](#diagnosing-an-update) from the installed
+bootstrap. For rollback, first compare the current Supervisor options with
+the saved baseline and check for other edits. Reapply the prior verified
+HACP release through the same active-install procedure when its transport
+is supported. On a socket-only installation use a socket-compatible release.
+Preserve private runtime data. Never overwrite concurrent option changes.
+
 Existing daemons retain their original environment until a later native
 restart; updating HACP alone does not change their advertised home.
 

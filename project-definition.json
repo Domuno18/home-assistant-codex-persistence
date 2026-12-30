@@ -20,7 +20,7 @@
   },
   "intake": {
     "success_example": "After a supported lifecycle event, an existing native Codex session remains resumable, both sign-ins remain valid, projects and the private memory file remain unchanged, the authentication audit reports no BLOCK, gh and github-cli are absent from packages, unrelated packages remain unchanged, and the persisted gh starts without APT or network access.",
-    "systems": "Home Assistant Supervisor, Studio Code Server, the Codex extension and Codex CLI, GitHub CLI, persistent add-on storage, a persistent workspace, and the install, boot, and audit script.",
+    "systems": "Home Assistant Supervisor, Studio Code Server, the Codex extension and Codex CLI, GitHub CLI, persistent add-on storage, a persistent workspace, and the install, boot, audit and doctor commands.",
     "confidential_data": "Codex and GitHub credentials, native session files, databases, private runtime profiles, and real memory content. They remain local in protected persistent storage and never enter Git or ordinary unprotected mirrors."
   },
   "scope": {
@@ -42,7 +42,6 @@
     },
     "storage": {
       "generic_runtime_root": "/data/codex-persistence",
-      "reference_runtime_root": "/config/Codex/.runtime",
       "addon_vscode_root": "/data/vscode",
       "workspace_rule": "Projects and the real memory file reside in a persistent workspace under /config.",
       "repository_role": "Git and GitHub contain only the version-controlled installation project. They are neither runtime persistence nor backup; the private runtime resides under HACP_RUNTIME_ROOT and the real local MEMORY.md resides in the persistent workspace.",

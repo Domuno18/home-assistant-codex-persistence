@@ -9,11 +9,11 @@ remain explicit below.
 | Automated regressions | 84 tests pass through full validation in each repository; original lifecycle coverage is retained |
 | SM-01 versions and sign-ins | Current component versions recorded in REFERENCE-UPDATE-7.1.1.md; authenticated persistence audit passed before and after candidate deployment |
 | SM-02 native remote | Original managed Codex daemon reports connected; operator confirmed remote usability |
-| SM-03 command/file smoke | Same-conversation temporary file create/read/edit/delete passed under the actual unrestricted client profile |
+| SM-03 command/file smoke | Same-conversation temporary file create/read/edit/delete passed under the selected client profile |
 | SM-04 repeated start/status | Synthetic idempotence and read-only native socket tests pass; two installed live starts returned connected / already-running |
 | SM-05 post-repair add-on restart | Passed after an actual Studio Code Server restart: HACP restored first, native remote reconnected, authenticated audit passed, existing session files and curated/configuration hashes were preserved |
 | SM-06 handover | Operator confirmed remote continuation after the initial repair; no chat lock deletion is part of this product |
-| SM-07 effective approvals | The acceptance smoke used unrestricted access with approval policy never. A later stored-profile drift to `never` was restored to HACP's exact `on-request` / user-reviewed default; interactive on-request approval remains a documented beta limitation under BL-020 |
+| SM-07 effective approvals | A later stored-profile difference was corrected with explicit authorization. Interactive approval remains a documented limitation under BL-020. |
 | SM-08 publication/artifacts | Candidate source and artifacts are validated by the release procedure; publication read-back is recorded after upload |
 | SM-09 memory | All four synthetic modes pass. Actual independent workspace/persistence installers pass in both orders and on repeat. The operator later enabled native Memories explicitly and the original CLI reports the stable feature as active. Live generation/retrieval remains unverified |
 
@@ -53,9 +53,8 @@ does not alter the beta.4 archives or claim native generation/retrieval.
 
 ## Post-release access-profile recovery
 
-A later access audit detected persistent policy drift: the outer-container
-sandbox setting remained correct, but the stored approval policy was `never`
-instead of HACP's `on-request` default. The operator used the released,
+A later audit detected a difference from the optional access profile.
+The operator used the released,
 acknowledgement-gated `configure-access` interface to restore the exact profile,
 and the authenticated follow-up audit passed without a blocker. The container
 has no `bwrap` executable; none was installed because HACP's documented design

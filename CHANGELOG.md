@@ -2,6 +2,26 @@
 
 All notable public changes are documented here. Versions follow Semantic Versioning.
 
+## 1.0.0 — 2026-12-30
+
+- Keep the existing 0.9.x runtime and the standard Studio Code Server update
+  channel. See the [8.0.0 update record](docs/REFERENCE-UPDATE-8.0.0.md).
+- Prefer the local Supervisor socket during installation, startup checks and
+  optional Remote configuration. An invalid advertised socket stops the request.
+  The legacy authenticated connection remains available when no socket is advertised.
+- Add read-only `doctor`, `doctor --json` and `doctor --share` views. Check
+  startup order, pending updates, persistence, sign-in state and optional Remote.
+  Local advice distinguishes a different access profile from a persistence failure.
+- Review staged data, reachable Git objects and packaged files for disclosure
+  indicators. Reject private paths and ambiguous archives before tagging.
+  Reduce operator-specific details in shared documentation.
+- Check the exact repository and its live visibility before a maintainer
+  transfer. Verify release links against their own line. Keep private repository
+  identifiers out of the public checker and examples.
+- The [1.x contract](docs/RELEASES.md) defines supported interfaces and
+  [maintenance steps](docs/INSTALLATION.md#updating-the-hacp-maintenance-scripts-on-an-active-installation).
+  No new login or runtime migration is required for a healthy 0.9.x installation.
+
 ## 0.9.1 — 2026-11-23
 
 - Correct the success messages from `configure-access` and the optional access

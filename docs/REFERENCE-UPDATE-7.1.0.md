@@ -5,7 +5,7 @@
 | Owner | Home Assistant reference-system operator |
 | Audience | HACP users, maintainers, and beta testers |
 | Scope | Real Studio Code Server add-on update and HACP persistence |
-| Evidence date | 2026-09-13, Europe/Vienna |
+| Evidence date | 2026-09-13 |
 | Document status | Accepted reference-system lifecycle evidence |
 | Source state | Studio Code Server `7.0.0` |
 | Target state | Studio Code Server `7.1.0` |
@@ -21,7 +21,7 @@ Server restarted, the existing Codex conversation resumed successfully.
 The following HACP-managed or HACP-supported state remained available:
 
 - existing Codex sessions;
-- the project workspace below `/config/Codex`;
+- the persistent project workspace;
 - GitHub CLI authentication and repository access;
 - manual file-based memory;
 - persistent Codex and GitHub CLI executables;

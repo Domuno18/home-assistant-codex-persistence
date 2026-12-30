@@ -1,149 +1,84 @@
 # Home Assistant Codex Persistence
 
-> A persistent, restart-safe AI engineering workspace for Home Assistant.
+**HACP 1.0.0 · Stable · Self-hosted**
 
-**Stable release 0.9.1 · Self-hosted · Core Knowledge included**
+Keep your Codex workspace when Home Assistant replaces the Studio Code Server
+container. Update the original editor through Home Assistant as usual. HACP
+uses persistent storage and the app's supported startup commands. It leaves
+the editor image, source code and update channel under upstream control.
 
-Home Assistant Codex Persistence keeps a complete local Codex engineering workspace alive when the Studio Code Server container restarts or is recreated. Sessions, sign-ins, configuration, tools, GitHub access, projects, and the Core Knowledge remain available from persistent storage. Codex-managed local Memories also remain persistent when the operator enables that separate Codex feature.
+[Install HACP](docs/INSTALLATION.md) · [Upgrade from 0.9.x](docs/INSTALLATION.md#updating-the-hacp-maintenance-scripts-on-an-active-installation) · [Check an update](#check-an-update) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
 
-> [!WARNING]
-> Back up your Home Assistant system,
-> read the installation steps, and test on non-critical infrastructure first.
+> [!IMPORTANT]
+> Keep an encrypted backup that includes your persistent storage. The runtime
+> contains sign-ins and private sessions. Keep it outside Git. Test the
+> [guarded installation](docs/INSTALLATION.md) on a non-critical system first.
 
-## Why
+## Check an update
 
-**Your coding agent should come back after a restart exactly where it left off.**
+Run this in the Studio Code Server terminal before and after a normal update.
+The example uses the default runtime. For a custom location, set the variable
+to your installed runtime instead.
 
-A useful engineering agent is more than a login or a command. It has ongoing sessions, tools, repositories, configuration, working conventions, and accumulated context. Losing that workspace at every container lifecycle event turns a long-lived engineering partner back into a freshly installed tool.
+```sh
+export HACP_RUNTIME_ROOT=/data/codex-persistence
+sh "$HACP_RUNTIME_ROOT/bootstrap/ha-codex-persistence.sh" doctor
+```
 
-**Persistent workspace. Persistent context. Persistent engineering.**
+| What you see | What to do |
+|---|---|
+| `OK` | Required checks passed and no advisory was detected. |
+| `REVIEW` | Read the advisory. A pending update or a different optional profile can be intentional. |
+| `BLOCKED` | Follow the local recovery hint. Investigate before the next restart. |
 
-The goal is not to modify Codex or Home Assistant. The goal is to create a durable local coding agent that does not start from zero after a container restart. This project adds a reproducible persistence layer between Home Assistant storage and the complete Codex workspace used inside Studio Code Server. The included Core Knowledge is one part of that workspace, not the product by itself.
+`doctor` reads the installed and offered editor versions, checks persistence,
+the startup order, Codex login cache and GitHub sign-in, and checks native
+Remote when enabled. It never installs an update or changes permissions.
+GitHub verification needs network access.
 
-## How
+- Use `doctor --json` for local tools. Unknown values stay explicit.
+- Use `doctor --share` for a reduced support summary. Review it before sharing.
+  No version inventory, paths, command text, hostnames or account names are included.
+- See [diagnostic details](docs/INSTALLATION.md#diagnosing-an-update) for exit codes,
+  limits and the difference between the optional profile and a running task.
 
-One guarded installation moves the relevant container-local state into a
-private persistent runtime and connects the standard paths back to it. An
-automatic startup command restores those connections before `code-server`
-starts.
+## What survives a restart
 
-The project provides:
+| Component | How HACP handles it |
+|---|---|
+| Codex | Persists the local home, sessions, file-backed sign-in, configuration and verified CLI. |
+| GitHub CLI | Persists the signed-in configuration and CLI, then reconnects the managed HTTPS Git helpers. |
+| Projects and knowledge | Keeps projects separate from the private runtime. Preserves Core Knowledge and any independently enabled native Memories. |
+| Startup | Restores standard paths before the editor starts. Missing or conflicting state stops HACP recovery without merging or deleting it. |
+| Native Remote | Optional second startup command uses the original managed CLI. A Remote failure leaves the editor available. |
 
-- persistent Codex sessions, sign-in, configuration, and local state;
-- persistent GitHub CLI sign-in and HTTPS Git credentials;
-- persistent, verified Codex and GitHub CLI executables;
-- a separate workspace for projects and Core Knowledge, configured
-  by default unless installation explicitly uses `HACP_MEMORY_SETUP=NO`;
-- persistence of Codex-managed local Memories when the operator enables them separately;
-- automatic bootstrap on every add-on start;
-- read-only runtime and authentication validation;
-- an explicitly activated container-access profile for protected add-on
-  environments where a second Linux `bwrap` sandbox is unavailable;
-- on-request approvals routed to the user while the add-on container remains
-  the outer isolation boundary;
-- targeted removal and read-only detection of the retired HACP `rm -rf`
-  startup command while preserving unrelated add-on commands;
-- fail-closed protection against conflicting paths or damaged state;
-- no prepare, export, or restore step before a normal restart.
-
-New sessions and state changes are written directly to persistent storage after
-installation. This is persistence, not a Git-based backup of private data.
-
-## What
-
-`home-assistant-codex-persistence` is an installer, startup integration,
-read-only audit, test suite, and documentation for an existing Home Assistant
-Studio Code Server installation.
-
-It is **not**:
-
-- Home Assistant or a Home Assistant add-on;
-- Studio Code Server;
-- OpenAI Codex or its IDE extension;
-- GitHub CLI;
-- a distributor of any of those projects;
-- a repository for chats, credentials, projects, or populated memory files.
-
-It distributes only this project code and neutral templates. It does not redistribute Home Assistant, Studio Code Server, OpenAI Codex, Visual Studio Code, or GitHub CLI. This is an independent community project and is not affiliated with or endorsed by OpenAI, Home Assistant, Microsoft, or GitHub. See [THIRD_PARTY.md](THIRD_PARTY.md) for the compatibility and license review.
+The bootstrap does not download tools, install packages or contact the
+Supervisor. The app may install separately configured packages before startup.
+The optional container-access profile requires explicit activation. Review its
+[security implications](docs/SECURITY.md) before use.
 
 ## Release and verification
 
-HACP 0.9.1 corrects the access audit so it reports exactly what was verified in persistent configuration. See [background worker diagnostics](docs/INSTALLATION.md#when-a-background-worker-reports-a-sandbox-error). For HACP 0.9.0 on the reference installation with Studio Code Server 7.2.0, the authenticated audit passed, the current session remained in persistent storage, and native Remote stayed connected. This release check ran in the active add-on. The earlier update and restart checks below identify the versions they exercised. See the [release record](docs/RELEASES.md).
+HACP 1.0.0 supports the local Supervisor socket and retains the authenticated
+legacy connection where the socket is absent. It keeps the 0.9.x runtime format.
+[Compatibility contract](docs/RELEASES.md) · [Update record](docs/REFERENCE-UPDATE-8.0.0.md)
 
-The reference system has been migrated successfully. A real Studio Code
-Server add-on update from `6.0.1` to `7.0.0`, including container replacement
-and a subsequent container restart, preserved Codex sessions, manual memory,
-both sign-ins, both CLI programs, Git credential helpers, and the managed
-startup entry. Authenticated runtime and network cold-start audits passed
-afterward.
-
-A second real update from Studio Code Server `7.0.0` to `7.1.0`, containing
-`code-server 4.137.0`, also recreated the add-on container successfully. The
-existing Codex conversation resumed and projects, GitHub access, Codex
-sessions, and manual memory remained available. The post-update authenticated
-persistence audit passed without a blocker. See the
-[7.1.0 lifecycle evidence](docs/REFERENCE-UPDATE-7.1.0.md).
-
-The earlier reference check covered Studio Code Server `7.1.1`. A read-only
-Supervisor check confirmed the add-on is started, and the documented
-post-repair restart preserved the persistent workspace and native remote
-connection. The exact intermediate update path is not inferred. After explicit
-operator approval, native Codex Memories were enabled through the supported
-Codex feature flag while Core Knowledge remained separate. This proves
-activation and persistent configuration, not deterministic memory generation
-or retrieval. See the [7.1.1 evidence](docs/REFERENCE-UPDATE-7.1.1.md).
-
-The reference installation first qualified **Studio Code Server 7.2.0**
-with HACP `0.9.0-beta.5`. The real `7.1.1` to `7.2.0` update
-passed the authenticated persistence, startup and access-profile checks. Native
-remote control returned `running/connected`, and commands in the continued chat
-worked without a sandbox or `bwrap` error. See the dated
-[7.2.0 acceptance record](docs/REFERENCE-UPDATE-7.2.0.md).
-
-`v0.9.0-beta.5` addresses native Codex CLI `0.157.1` socket compatibility and
-safe default-home startup. It validates the native socket alias, recognizes
-missing temporary targets after container loss, and avoids a redundant
-`CODEX_HOME` override when the default symlink already selects persistent state.
-See [beta.5 acceptance and limits](docs/BETA-5-ACCEPTANCE.md) for its validation
-and release evidence, including the dated 7.2.0 post-update acceptance. The earlier [beta.4 record](docs/BETA-4-ACCEPTANCE.md) covers
-opt-in remote startup and Core Knowledge / Codex Memories compatibility.
-
-If a new smartphone voice chat cannot find its remote home, follow the
-[explicit-folder procedure](docs/REMOTE-STARTUP.md#smartphone-voice-startup-with-an-explicit-folder).
-The operator confirmed that creating a new chat in the correct explicitly
-chosen folder and then starting voice works; existing-chat voice also works.
-Automatic home detection remains unresolved on the reference iPhone;
-the suspected client-side cause is unproven.
-On the reference system, the existing remote chat's command and file tools
-worked after the operator selected Full access and sent the next message.
-No new conversation or container restart was needed. A successful stored-config
-audit alone did not prove that access. Client approval settings are separate;
-see [the required access level and verification](docs/INSTALLATION.md#required-codex-access-level-local-and-remote).
-
-The reference environment also passed a complete Home Assistant host cold start. Reports from other installations help establish compatibility across hardware.
-
-## Tested environment
-
-| Component | Tested value |
+| Lifecycle evidence | Scope |
 |---|---|
-| Hardware | Fujitsu Futro S740 |
-| CPU | Intel Celeron J4105 |
-| Memory | 16 GB RAM |
-| Storage | 128 GB SSD |
-| Platform | Home Assistant OS |
-| Editor | Studio Code Server community add-on `7.2.0` |
-| Editor runtime | `code-server 4.139.1` / Code `1.139.1` |
-| Agent | OpenAI Codex IDE extension and CLI |
-| Git integration | GitHub CLI |
+| [Studio Code Server `8.0.0`](docs/REFERENCE-UPDATE-8.0.0.md) | The normal `7.2.0` to `8.0.0` update replaced the container with HACP `0.9.1` installed. The 1.0.0 maintenance and startup checks are separate. |
+| [Studio Code Server `7.2.0`](docs/REFERENCE-UPDATE-7.2.0.md) | Earlier `7.1.1` to `7.2.0` update. |
+| [Studio Code Server `7.1.1`](docs/REFERENCE-UPDATE-7.1.1.md) | Post-repair restart. The exact incoming update path was unknown. |
+| [Older lifecycle checks](docs/EVIDENCE-MATRIX.md) | Initial installation, previous updates, container replacement and an earlier host cold start. |
 
-✅ Successfully tested for installation, add-on updates from `6.0.1` to
-`7.0.0` and from `7.0.0` to `7.1.0`, container replacement, a subsequent
-container restart, a complete Home Assistant host cold start, the historical
-`7.1.1` post-repair restart, and the `7.1.1` to `7.2.0` add-on update on this environment. The exact update path to
-`7.1.1` remains unknown.
+These observations apply to the tested Home Assistant OS installation. Remote
+connectivity does not establish a client's effective permissions or automatic
+folder selection. See the [explicit-folder procedure](docs/REMOTE-STARTUP.md#smartphone-voice-startup-with-an-explicit-folder)
+for smartphone voice sessions and [worker diagnostics](docs/INSTALLATION.md#when-a-background-worker-reports-a-sandbox-error)
+for sandbox issues.
 
-Other architectures and hardware combinations are welcome as community test
-reports.
+HACP is an independent community project. It distributes its own scripts,
+tests, documentation and neutral templates. It does not redistribute the
+editor, Home Assistant, Codex or GitHub CLI. See [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Installation and operation
 
@@ -180,6 +115,7 @@ All public user and engineering documentation is maintained in English.
 - [Detailed security model](docs/SECURITY.md)
 - [Release policy](docs/RELEASES.md)
 - [Native remote startup and smartphone procedure](docs/REMOTE-STARTUP.md)
+- [Supervisor transport decision](docs/entscheidungen/ADR-002-SUPERVISOR-TRANSPORT.md)
 - [Native remote compatibility decision](docs/entscheidungen/ADR-001-NATIVE-REMOTE-COMPATIBILITY.md)
 - [Backlog](docs/BACKLOG.md)
 - [Third-party and trademark statement](THIRD_PARTY.md)
@@ -217,15 +153,5 @@ remote recovery and evidence work. The [project plan](docs/PROJECT-PLAN.md) and
 its native update and model behavior, including Astra where available. No custom
 CLI is introduced. [Core Knowledge and Codex Memories](docs/MEMORY-COMPATIBILITY.md)
 use separate stores; existing safe memory content remains in place. The current
-[update acceptance](docs/REFERENCE-UPDATE-7.2.0.md) distinguishes persistence
+[update acceptance](docs/REFERENCE-UPDATE-8.0.0.md) distinguishes persistence
 from remote connectivity.
-
-## Post-release container-access verification
-
-A later operational audit found that the persistent approval default had
-drifted to `never` while the sandbox mode remained correct. The documented
-`configure-access` operation restored the exact persistent profile
-`danger-full-access` / `on-request` / `user`, and the authenticated follow-up
-audit passed. The add-on does not install `bwrap`; Home Assistant add-on
-protection remains the outer isolation boundary. Existing chats can retain a
-client-selected effective policy until a new session starts.

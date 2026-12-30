@@ -13,9 +13,11 @@ import contextlib
 import errno
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import stat
@@ -24,7 +26,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 
 OWNER = b"home-assistant-codex-persistence-v1\n"
 REMOTE_MARKER = "HACP_REMOTE=home-assistant-codex-persistence"
@@ -233,7 +234,7 @@ class RemoteSocket:
 
     def status(self) -> dict:
         self.send(json.dumps({"id": 1, "method": "initialize", "params": {
-            "clientInfo": {"name": "hacp-status", "version": "0.9.1"},
+            "clientInfo": {"name": "hacp-status", "version": "1.0.0"},
             "capabilities": {"experimentalApi": True}}}).encode())
         self.result(1)
         self.send(b'{"method":"initialized"}')
@@ -372,26 +373,68 @@ def start(root: Path) -> dict:
         return {**state, "start": "started" if state["connection"] == "connected" else "connection-pending"}
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        raise RemoteError("Supervisor redirects are forbidden")
+SUPERVISOR_API = Path("/run/supervisor/api/supervisor.sock")
+
+
+class SupervisorSocket(http.client.HTTPConnection):
+    """Connect only to the local API supplied to this app."""
+
+    def connect(self) -> None:
+        channel = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            channel.settimeout(self.timeout)
+            channel.connect(str(SUPERVISOR_API))
+        except BaseException:
+            channel.close()
+            raise
+        self.sock = channel
+
+
+def supervisor_connection(headers: dict[str, str]) -> http.client.HTTPConnection:
+    if "SUPERVISOR_SOCKET" in os.environ:
+        if os.environ["SUPERVISOR_SOCKET"] != str(SUPERVISOR_API):
+            raise RemoteError("unexpected Supervisor socket location")
+        for part in (SUPERVISOR_API, *SUPERVISOR_API.parents):
+            entry = part.lstat()
+            expected = stat.S_ISSOCK if part == SUPERVISOR_API else stat.S_ISDIR
+            if not expected(entry.st_mode) or entry.st_uid != 0 or entry.st_mode & 0o022:
+                raise RemoteError("unsafe Supervisor socket path")
+        return SupervisorSocket("localhost", timeout=20)
+    bearer = os.environ.get("SUPERVISOR_TOKEN", "")
+    if not re.fullmatch(r"[a-zA-Z0-9._~=-]+", bearer):
+        raise RemoteError("Supervisor authentication unavailable")
+    headers["Authorization"] = "Bearer " + bearer
+    return http.client.HTTPConnection("supervisor", timeout=20)
 
 
 def supervisor(path: str, body: dict | None = None) -> dict:
-    if path not in {"info", "options"}:
-        raise RemoteError("unsupported Supervisor endpoint")
-    bearer = os.environ.get("SUPERVISOR_TOKEN", "")
-    if not bearer or any(c in bearer for c in "\r\n"):
-        raise RemoteError("Supervisor authentication unavailable")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    req = urllib.request.Request("http://supervisor/addons/self/" + path,
-        data=None if body is None else json.dumps(body).encode(),
-        headers={"Authorization": "Bearer " + bearer, "Content-Type": "application/json"})
-    with opener.open(req, timeout=20) as response:
-        data = json.load(response)
-    if data.get("result") != "ok":
+    if (path, body is None) not in {("info", True), ("options", False)}:
+        raise RemoteError("unsupported Supervisor operation")
+    headers = {"Content-Type": "application/json"}
+    payload = json.dumps(body).encode() if body is not None else None
+    try:
+        # A direct connection has no proxy, redirect or authentication retries.
+        with contextlib.closing(supervisor_connection(headers)) as client:
+            client.request("GET" if body is None else "POST", "/addons/self/" + path,
+                           body=payload, headers=headers)
+            with client.getresponse() as response:
+                if response.status != 200:
+                    raise RemoteError("unexpected Supervisor HTTP status")
+                expected = response.length
+                raw = response.read(MAX_MESSAGE + 1)
+                if len(raw) > MAX_MESSAGE or (expected is not None and len(raw) != expected):
+                    raise RemoteError("invalid Supervisor response length")
+                data = json.loads(raw)
+    except RemoteError:
+        raise
+    except (OSError, ValueError, RecursionError, http.client.HTTPException):
+        raise RemoteError("Supervisor request failed") from None
+    if not isinstance(data, dict) or data.get("result") != "ok":
         raise RemoteError("Supervisor rejected request")
-    return data.get("data", {})
+    result = data.get("data", {})
+    if not isinstance(result, dict) or (path == "info" and not isinstance(result.get("options"), dict)):
+        raise RemoteError("invalid Supervisor response")
+    return result
 
 
 def desired_options(baseline: dict, command: str, enabled: bool) -> dict:

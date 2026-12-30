@@ -1,13 +1,12 @@
-# Development plan: remote recovery and the next beta
+# Historical development plan for remote recovery
 
 Date: 2026-09-19. Status: both delivery sprints complete, with the documented beta coverage limits.
 Repository language: English. This document is suitable for public distribution.
 
 ## Follow-up sprint 4 — access-profile drift recovery evidence
 
-Status: complete on 2026-09-19. A read-only audit detected that the persistent
-approval policy had drifted to `never` while `danger-full-access` remained in
-place. The released acknowledgement-gated `configure-access` operation restored
+Completed on 2026-09-19. A read-only audit detected a difference from the
+optional profile. The authorized `configure-access` operation restored
 the exact HACP profile, and an authenticated follow-up audit passed. The
 container's absent `bwrap` executable was treated according to the existing
 outer-container design; no package installation, add-on restart, source-code
@@ -49,9 +48,6 @@ Read-only Supervisor API inspection on 2026-09-19 returned:
 
 | Component | Installed | Available at inspection | Evidence boundary |
 |---|---|---|---|
-| Home Assistant Core | 2026.9.3 | 2026.9.3 | Current version only; previous version and upgrade time unverified |
-| Home Assistant Supervisor | 2026.09.2 | 2026.09.2 | Current version only; previous version and upgrade time unverified |
-| Home Assistant OS | 18.2 | 18.3 | 18.3 was available, not installed or accepted |
 | Studio Code Server add-on | 7.1.1 | 7.1.1 | Current version; an update was reported by the operator |
 | code-server editor runtime | 4.137.0 | Not inspected | Read from the installed package metadata |
 

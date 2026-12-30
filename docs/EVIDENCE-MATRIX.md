@@ -44,24 +44,21 @@
 | AC-010 | TC-001, TC-003, TC-016, TC-017, TC-012 |
 | AC-011 | TC-011, TC-012 |
 | AC-012 | TC-001, TC-017, TC-012 |
-| AC-013 | TC-018; reference same-chat acceptance below (client-selected unrestricted access) |
+| AC-013 | TC-018; reference same-chat acceptance below (client-selected settings) |
 
 ## Reference same-chat access acceptance — 2026-09-13
 
 After beta.3 installation, the stored-profile audit passed but the existing
 remote chat still failed normal command execution with the nested `bwrap`
-error. The operator selected unrestricted access in the client. The next
+error. The operator adjusted the client settings. The next
 response in the same conversation then passed normal Python execution,
 file-tool creation and modification, content verification, file removal, and
 temporary-directory cleanup. No per-command escalation, new conversation,
 add-on restart, or container restart was needed for these successful checks.
 
-The effective client profile was unrestricted with `approval_policy = "never"`.
-HACP's stored defaults remained `danger-full-access`, `on-request`, and
-user-reviewed approvals. This evidence verifies usable tooling under that
-explicit client selection; it does not attest that HACP changed a running turn
-or that interactive on-request approvals were exercised in this check.
-No real sensor values, credentials, or chat identifiers are included here.
+The effective client profile differed from the stored defaults. The result
+covers command and file operations in that chat. Interactive approvals were
+not exercised.
 
 ## Reference Studio Code Server 7.1.0 update — 2026-09-13
 
@@ -109,8 +106,7 @@ generation/retrieval claim is derived from this activation evidence.
 ## Persistent access-profile recovery — 2026-09-19
 
 The optional access audit detected an exact-profile mismatch without modifying
-the runtime. The sandbox mode was already `danger-full-access`; the stored
-approval policy had drifted to `never`. After explicit operator authorization,
+the runtime. After explicit operator authorization,
 the released `configure-access` interface restored `danger-full-access`,
 `on-request`, and user-reviewed approvals. The subsequent authenticated audit
 reported the access profile and all other checked runtime items as `OK`.
@@ -134,7 +130,6 @@ On 2026-09-26, the reference operator confirmed the complete workaround:
 create a new chat in the correct explicitly selected remote folder, then start
 voice in that chat. Voice in an existing chat also works. These are
 operator-reported client results, not automated or server-side reproductions.
-The supplied screenshot shows app version `1.2026.258`.
 
 Automatic remote-home selection still fails on the reference iPhone client.
 Broader platform coverage and a client-side root cause are not established;
@@ -159,3 +154,15 @@ TC-018 scope: actual commands in the continued remote chat succeeded without a
 sandbox or `bwrap` error. Interactive approval prompts, other client overrides,
 a separate host reboot and memory recall were not tested. See
 [REFERENCE-UPDATE-7.2.0.md](REFERENCE-UPDATE-7.2.0.md) for the complete boundary.
+
+## HACP 1.0.0
+
+| Work | Scope | Automated evidence | Operational boundary |
+|---|---|---|---|
+| AP-600 | REQ-I-008, DOM-R-023, AC-021 | TC-033 in `test_supervisor_transport.py` and option regression tests | [8.0.0 record](REFERENCE-UPDATE-8.0.0.md). Real socket reads and isolated write tests are distinct. |
+| AP-610 | REQ-O-008, DOM-R-024, AC-022 | TC-034 in `test_doctor.py` | Read-only checks distinguish the configured profile from live permissions. |
+| AP-620 | REQ-S-004, DOM-R-025, AC-023 | TC-035 in `test_disclosure.py` and `test_release_contract.py` | Review reachable history, publication metadata and each built package separately. |
+
+AP-630 / REQ-S-005 / DOM-R-026 / AC-024 is covered by TC-036 in
+`test_repository_target.py` and `test_repository_parity.py`. The real target
+check is read-only and precedes each authorized publication.

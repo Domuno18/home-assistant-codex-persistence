@@ -26,7 +26,7 @@ PLATZHALTER=(
 )
 
 scanne_strom() {
-  local label="$1" inhalt eintrag name regex roh rc treffer t fund=0
+  local label="$1" inhalt eintrag name regex roh rc treffer fund=0
   inhalt=$(cat || true)
   for eintrag in "${SECRET_MUSTER[@]}"; do
     name="${eintrag%%|*}"
@@ -42,10 +42,7 @@ scanne_strom() {
       | sed '/^[[:space:]]*$/d' | sort -u | head -5 || true)
     [ -z "$treffer" ] && continue
     fund=1
-    while IFS= read -r t; do
-      [ -z "$t" ] && continue
-      printf '  %s: %s -> %.8s… (redacted)\n' "$name" "$label" "$t"
-    done <<<"$treffer"
+    printf '  %s: possible match (value and path withheld)\n' "$name"
   done
   return "$fund"
 }
@@ -59,7 +56,7 @@ ist_textdatei() {
 scanne_datei() {
   local label="$1" datei="$2"
   if ! ist_textdatei "$datei"; then
-    echo "  Binärdatei nicht erlaubt: $label"
+    echo "  Binary file rejected (path withheld)."
     return 1
   fi
   scanne_strom "$label" < "$datei"

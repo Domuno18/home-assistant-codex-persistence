@@ -1,6 +1,5 @@
 """TC-026/027: version, documentation and artifact boundary regressions."""
 import hashlib
-import importlib.util
 import io
 from pathlib import Path
 import tarfile
@@ -8,8 +7,7 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-SPEC=importlib.util.spec_from_file_location('verify_release',ROOT/'scripts/verify_release.py')
-verifier=importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(verifier)
+from scripts import verify_release as verifier
 
 
 class ReleaseContractTests(unittest.TestCase):
@@ -38,10 +36,12 @@ class ReleaseContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); archive=root/'candidate.tar.gz'; manifest=root/'candidate.manifest.txt'
             required=['VERSION','CHANGELOG.md','docs/DEVELOPMENT-PLAN.md','scripts/ha-codex-persistence.sh','scripts/hacp_remote.py','scripts/validate.sh']
-            def build(extra=None,kind=None):
+            def build(extra=None,kind=None,content=None):
                 with tarfile.open(archive,'w:gz') as bundle:
                     for name in required+([extra] if extra else []):
                         member=tarfile.TarInfo(name); body=b'0.9.0-beta.4\n'
+                        if name == extra and content is not None:
+                            body = content
                         if name==extra and kind:
                             member.type=kind; member.linkname='/synthetic/foreign'
                             bundle.addfile(member)
@@ -54,6 +54,19 @@ class ReleaseContractTests(unittest.TestCase):
             with self.assertRaises(ValueError): verifier.verify(archive,manifest,'wrong','synthetic-commit')
             archive.write_bytes(archive.read_bytes()+b'corrupt')
             with self.assertRaises(ValueError): verifier.verify(archive,manifest,'0.9.0-beta.4','synthetic-commit')
+            for name in ("data/.State/remote.json", "backup/MEMORY.md", "data/.env",
+                         "example/secret.key", "versION", "docs//other", "x/state.db-wal"):
+                with self.subTest(extra=name):
+                    build(name)
+                    with self.assertRaises(ValueError):
+                        verifier.verify(archive, manifest, "0.9.0-beta.4", "synthetic-commit")
+            build("docs/example.md", content=b"https:" + b"//unknown.example/")
+            with self.assertRaises(ValueError):
+                verifier.verify(archive, manifest, "0.9.0-beta.4", "synthetic-commit")
+            build()
+            manifest.write_text(manifest.read_text() + "commit=synthetic-commit\n")
+            with self.assertRaises(ValueError):
+                verifier.verify(archive, manifest, "0.9.0-beta.4", "synthetic-commit")
             for name,kind in [('../escape',None),('/absolute',None),('safe-link',tarfile.SYMTYPE),('hard-link',tarfile.LNKTYPE),('.codex/auth.json',None),('state.sqlite',None),('VERSION',None)]:
                 with self.subTest(name=name):
                     build(name,kind)

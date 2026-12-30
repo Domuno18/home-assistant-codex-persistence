@@ -89,6 +89,14 @@ separate, explicit operation under BL-005 and never occur in `boot`.
 helper checks without mutation. With `HACP_CHECK_AUTH=YES`, it also invokes
 the supported Codex and GitHub status commands without printing credentials.
 
+## Update diagnosis
+
+The `doctor` entry point runs a bounded local audit before using verified tools.
+One Supervisor snapshot supplies the update status and startup options. Remote
+configuration and the native service are checked independently. The formatter
+accepts fixed result codes and simple version numbers. Its support view never
+formats a raw diagnostic or API response. See [the interface contract](INTERFACES.md).
+
 ## Container-access sequence
 
 `configure-access` requires `HACP_CODEX_CONTAINER_ACCESS=YES`, an active

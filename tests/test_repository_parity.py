@@ -1,15 +1,11 @@
 """TC-032: equal product sources; limited historical metadata exceptions."""
-import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("parity", ROOT / "scripts/check_repository_parity.py")
-parity = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(parity)
+from scripts import check_repository_parity as parity
 
 
 class RepositoryParityTests(unittest.TestCase):
@@ -26,16 +22,29 @@ class RepositoryParityTests(unittest.TestCase):
             (root / "VERSION").write_text("synthetic-version\n")
             (root / "docs").mkdir()
             (root / "docs/BACKLOG.md").write_text(
-                "- [x] BL-008 - " + ("Private origin" if private else "Neutral origin") + "\nShared rules\n")
+                ("- [x] BL-008 — Fixture provenance" if private else parity.PUBLIC_ORIGIN) + "\nShared rules\n")
             data = {"meta": {"status": "private-development-archive" if private else "approved",
                              "confirmed": True},
-                    "project": {"repository_name": "home-assistant-codex-persistence" + ("-private" if private else ""),
+                    "project": {"name": "example-product", "owner": "ExampleOwner",
+                                "repository_name": "archive-fixture" if private else "example-product",
                                 "repository_visibility": "private" if private else "public",
                                 "public_release_allowed": not private, "goal": "Same product"}}
             (root / "project-definition.json").write_text(json.dumps(data))
 
     def test_explicit_origin_and_metadata_differences_pass(self):
         self.assertEqual(parity.compare(self.private, self.public), 4)
+
+    def test_private_identity_cannot_hide_behind_parity_exceptions(self):
+        for line in ("archive-fixture", "internal provenance"):
+            path = self.public / "docs/BACKLOG.md"
+            path.write_text("- [x] BL-008 — " + line + "\nShared rules\n")
+            with self.assertRaises(ValueError):
+                parity.compare(self.private, self.public)
+        path.write_text(parity.PUBLIC_ORIGIN + "\nShared rules\n")
+        for root in (self.private, self.public):
+            (root / "scripts/product.py").write_text("ARCHIVE-FIXTURE")
+        with self.assertRaises(ValueError):
+            parity.compare(self.private, self.public)
 
     def test_code_version_shared_docs_and_inventory_drift_block(self):
         for name in ("scripts/product.py", "VERSION", "docs/BACKLOG.md", "project-definition.json"):
@@ -68,14 +77,19 @@ class RepositoryParityTests(unittest.TestCase):
 
     def test_historical_release_exceptions_leave_behavior_text_compared(self):
         for root, private in ((self.private, True), (self.public, False)):
-            repository = "home-assistant-codex-persistence" + ("-private" if private else "")
+            repository = "archive-fixture" if private else "example-product"
             digit = "a" if private else "b"
             (root / "docs/BETA-4-ACCEPTANCE.md").write_text(
                 f"Release commit: `{digit * 40}`.\nArchive SHA-256: `{digit * 64}`.\n"
-                f"https://github.com/Domuno18/{repository}/releases/tag/v0.9.0-beta.4\nSame evidence\n")
+                f"https://github.com/ExampleOwner/{repository}/releases/tag/v0.9.0-beta.4\nSame evidence\n")
         self.assertEqual(parity.compare(self.private, self.public), 5)
         path = self.public / "docs/BETA-4-ACCEPTANCE.md"
-        path.write_text(path.read_text().replace("Same evidence", "Unsupported claim"))
+        original = path.read_text()
+        for alternate in ("archive-fixture", "unrelated"):
+            path.write_text(original.replace("example-product", alternate))
+            with self.assertRaises(ValueError):
+                parity.compare(self.private, self.public)
+        path.write_text(original.replace("Same evidence", "Unsupported claim"))
         with self.assertRaises(ValueError):
             parity.compare(self.private, self.public)
 

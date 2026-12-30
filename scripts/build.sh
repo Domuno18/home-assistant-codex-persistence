@@ -29,5 +29,8 @@ git archive --format=tar.gz --output="$ARTEFAKT" HEAD
   sha256sum "$ARTEFAKT"
 } > "$MANIFEST"
 
+python3 -B scripts/verify_release.py "$ARTEFAKT" "$MANIFEST" \
+  --version "$VERSION" --commit "$(git rev-parse HEAD)"
+
 echo "✔ Build: $ARTEFAKT"
 echo "  Manifest: $MANIFEST"

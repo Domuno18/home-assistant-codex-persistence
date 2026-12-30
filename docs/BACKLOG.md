@@ -34,7 +34,7 @@
       recording chats, credentials, or real memory content.
 - [x] BL-004 — Public-release review completed and approved prereleases
       published. Sources: REQ-S-001, REQ-S-002.
-- [x] BL-008 — Project initialized from an internal project template.
+- [x] BL-008 — Project initialized with its own publication metadata.
 - [x] BL-009 — Requirements, domain model, architecture, interfaces, security,
       operations, and traceability documented for the project.
 - [x] BL-010 — `install`, automatic `boot`, and read-only `audit`
@@ -86,7 +86,6 @@
 - [ ] BL-028 / OPEN-REMOTE-001 — Investigate automatic remote-home selection
       on the reference smartphone. The complete new-chat-in-explicit-folder-
       to-voice workaround and existing-chat voice are operator-confirmed;
-      automatic selection still fails. The supplied screenshot shows app
-      version `1.2026.258`. An iOS cause is suspected but unproven; record each
+      automatic selection still fails. An iOS cause is suspected but unproven; record each
       reproduction independently and do not infer other-platform
       behavior or close the issue from server-side checks. REQ-O-007, TC-031.

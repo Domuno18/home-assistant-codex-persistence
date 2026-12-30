@@ -20,7 +20,7 @@ updated add-on was `started`. The installed editor reports `code-server
 | Sessions and Core Knowledge | Native session-file count matched the pre-update count; the Core Knowledge startup/maintenance contract passed; the existing conversation continued |
 | Sign-ins | Codex file-based login cache recognized; GitHub authentication valid |
 | Startup | Exactly one managed HACP boot command; remote launcher follows it; required `procps` and `python3` packages remain configured |
-| Container access | Stored `danger-full-access` / `on-request` / `user` profile passed; actual commands in the continued remote chat succeeded without a sandbox or `bwrap` error |
+| Container access | The optional stored profile check passed; actual commands in the continued remote chat succeeded without a sandbox or `bwrap` error |
 | Remote transport | Native daemon `running`, connection `connected` |
 | Overall audit | Authentication, add-on configuration and access-profile checks all passed; exit status `0`, ending in `OK result active` |
 
@@ -57,8 +57,7 @@ The release tag and published source archives retain their original contents.
 
 The official add-on catalogue and the refreshed Home Assistant Supervisor
 offer agreed on 7.2.0. The add-on was already started at that version.
-The two separately installed OpenAI editor extensions were updated to
-26.1117.41037. The active Codex Remote daemon remained connected on 0.171.0.
+Native Remote stayed connected during a separate editor extension update.
 
 The HACP audit initially reported `BLOCK runtime-owner`. An operator archive
 directory had been placed directly in the managed runtime root. HACP checks
@@ -72,9 +71,8 @@ The archive was relocated on the same filesystem and its file identity,
 metadata and restrictive permissions were preserved. The authenticated
 audit then passed with exit status 0, including the managed startup command,
 persistent runtime links, session storage, Core Knowledge, and both logins.
-The current session was present in persistent storage, and the enabled
-native-memory store was present. This was a running-system verification.
-Restart and native-memory recall were outside this check.
+The current session remained in persistent storage. This check covered the
+running system. It did not include a restart or native-memory recall test.
 
 ## Upstream release
 

@@ -23,11 +23,17 @@ block activation.
 
 ## IF-002 — Supervisor options
 
-The installer communicates through the supported Supervisor API transport. It
-reads a baseline twice, writes only if unchanged, then reads back and compares
-the semantic result. It removes only `gh`/`github-cli`, preserves all
-unrelated fields and commands, removes the exact retired HACP `rm -rf`
-command, and puts exactly one managed boot command first.
+Both clients allow only `GET /addons/self/info` and
+`POST /addons/self/options`. An advertised `SUPERVISOR_SOCKET` must resolve
+through safe components at `/run/supervisor/api/supervisor.sock`. A missing
+variable selects the legacy authenticated connection. No operation follows
+redirects or retries on another transport. Responses are limited to 1 MiB.
+
+When a write is needed the installer checks that its baseline still matches,
+writes only the desired options and compares the read-back. It preserves
+unrelated fields, packages and startup commands, removes only the one-time
+GitHub CLI package and exact retired HACP command, and places one managed
+boot command first. Boot itself has no Supervisor API dependency.
 
 ## IF-003 — Add-on startup
 
@@ -90,15 +96,18 @@ It sets only the top-level keys `sandbox_mode`, `approval_policy`, and
 `approvals_reviewer`. The exact result is `danger-full-access`, `on-request`,
 and `user`. Home Assistant add-on protection is not changed. An already
 running Codex session is not reconfigured. The optional read-only interface
-`HACP_CHECK_CODEX_ACCESS=YES <bootstrap> audit` reports missing, ambiguous, or
+`HACP_CHECK_CODEX_ACCESS=YES <bootstrap> audit` reports missing, ambiguous or
+different values as `BLOCK`.
 With `HACP_CHECK_ADDON_CONFIG=YES`, audit also confirms that exactly one
 managed boot command is first and the exact retired HACP `rm -rf` command is
 absent. It reports drift but never repairs Supervisor options.
-drifted values as `BLOCK` and never repairs them.
 
 ## Diagnostic contract
 
-Diagnostics use one line per check:
+Use `doctor` for a summary. The JSON schema, reduced support report and
+exit codes are specified in the [diagnostic guide](INSTALLATION.md#diagnosing-an-update).
+
+The detailed local audit uses one line per check.
 
 ```text
 OK <check> <summary>

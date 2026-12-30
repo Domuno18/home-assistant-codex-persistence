@@ -42,8 +42,8 @@ add-on-owned persistent Git configuration
 - The runtime must be outside every Git checkout and carry the exact project
   ownership marker. Unknown non-empty targets and symlinked path components
   are rejected before permission or content changes.
-- Running Codex processes block installation so sessions and databases cannot
-  change during migration.
+- Running Codex processes block initial migration. A healthy active installation
+  can refresh the bootstrap without copying session data.
 - Codex must use file-backed credentials. External SQLite homes and
   container-local keyrings are rejected.
 - GitHub CLI credentials must exist below `GH_CONFIG_DIR` after higher-priority
@@ -62,6 +62,19 @@ add-on-owned persistent Git configuration
   update is verified through Supervisor read-back.
 - Existing unknown tools, links, Git credential helpers, or unclaimed runtime
   data are never overwritten automatically.
+
+## Supervisor boundary
+
+The shell and Python adapters restrict operations to this app's information
+and options endpoints. They validate the fixed root-owned Unix socket and
+every parent, reject links and group/world-writable components, and send no
+bearer header over that socket. An advertised but unusable socket stops the
+operation. Only an absent advertisement permits the direct legacy host.
+The shell supplies its legacy header through standard input and the POST
+body through a separate descriptor. Both clients reject redirects and HTTP
+errors. Options stay in memory and never enter diagnostics. A failed
+read-back requires inspection before any retry. See
+[ADR-002](entscheidungen/ADR-002-SUPERVISOR-TRANSPORT.md).
 
 ## Git credential protections
 
@@ -109,10 +122,8 @@ protection remains the outer isolation boundary. `approval_policy =
 "on-request"` and `approvals_reviewer = "user"` retain the configured approval
 route for actions that actually require approval. Full access can allow
 commands without an additional prompt; it is not a confirmation gate for every
-write. HACP does not set `approval_policy = "never"`. A client may supply its
-own per-chat access and approval settings, which must be checked independently
-of the persisted defaults. The operator's reference remote selection supplied
-unrestricted access and `never`; that result is not attributed to HACP.
+write. A client may supply its own per-chat access and approval settings.
+Check them independently of the stored defaults.
 Only trusted repositories and instructions should be used with this profile.
 Technical permissions do not replace authorization for the task.
 
@@ -133,6 +144,11 @@ evidence.
 Diagnostics include only a level, check name, path or logical target, and a
 short result. They must never include file contents, credentials, chat text,
 memory content, or the Supervisor token.
+
+For support, prefer `doctor --share`. Its five status categories omit versions,
+the optional profile, the Remote mode and raw tool output. Even a reduced
+report reveals which checks need attention. Review it before sharing.
+Keep `audit` and `doctor --json` output local.
 
 ## Permissions, backups, and exclusions
 
@@ -177,21 +193,37 @@ recall, and neither store authorizes an action.
 
 Deleting a value from only the latest working-tree file is not sufficient.
 
-## Public-release checklist
+## Public release checks
 
-- [x] Working tree, complete reachable history, and tags are clean.
-- [x] No runtime directory, native session, database, or populated memory file
-      is tracked.
-- [x] Examples contain artificial values and neutral templates only.
-- [x] Documentation, tests, screenshots, and artifacts contain no private
-      accounts, addresses, credentials, or identifying metadata.
-- [x] Shell output and test artifacts contain no secrets.
-- [x] Upstream relationship and license review is documented in
-      `THIRD_PARTY.md`; this repository uses MIT.
-- [x] The real reference runtime and workspace remain local.
-- [x] Version and release decision are consistent with `docs/RELEASES.md`.
-- [x] All public user and engineering documentation is maintained in English.
-- [x] The owner has explicitly approved public repository visibility.
-- [x] The owner has explicitly approved the beta tag and GitHub Prerelease.
+Apply the following checks per release. A previous review is scoped to the
+version and reachable references checked at the time.
 
-The repository and `v0.9.0-beta.1` GitHub Prerelease are public. Later releases remain subject to the same security evidence and explicit approval.
+1. Review the source inventory, staged bytes, changed lines and both repository
+   identities. Keep runtime files, account data, logs and populated memories out.
+2. Run `./scripts/security-scan.sh --all` in a full checkout. This includes
+   a disclosure check of reachable Git objects, names and annotated tags.
+   Review authorship separately. A public attribution and a GitHub-provided
+   no-reply address are intentional publication metadata.
+3. Review links, examples, screenshots, release notes, workflow output and
+   downloads separately. Check for network addresses, personal remote URLs,
+   embedded credentials and operational details that can be combined to
+   identify a private host. Use artificial examples only.
+4. Check third-party licenses and verify approval for visibility and release.
+   Compare both lines with `scripts/check_repository_parity.py`.
+5. Build with the [release procedure](RELEASES.md). Verify the manifest against
+   a trusted commit, compare the extracted contents with the tag and repeat
+   checks on the published downloads. A matching checksum alone does not
+   establish who built the package.
+6. Stop publication on any unresolved sensitive finding. Review locally without
+   copying the matched value into a log or an issue. Use the incident response
+   above for a confirmed credential.
+
+### Scope of the 1.0.0 privacy review
+
+The review covers the product tree, prior reachable commits, annotated tags,
+release descriptions and downloadable assets. Earlier documentation included
+a reference hardware inventory, a custom runtime path and details of a client
+configuration. Current documentation uses neutral examples and retains the
+editor versions needed to interpret lifecycle evidence. Existing published
+commits, tags and downloads remain unchanged. No check can recall prior
+copies, cover unreachable forks or prove the absence of every encoded secret.

@@ -20,27 +20,15 @@ git rev-parse --git-dir >/dev/null 2>&1 \
 git rev-parse -q --verify HEAD >/dev/null 2>&1 \
   || { echo "ERROR: create a validated initial commit first."; exit 1; }
 
+DECLARED=$(python3 -B scripts/repository_target.py --create-name "$REPO_NAME")
 git config core.hooksPath .githooks
 ./scripts/validate.sh
 ./scripts/security-scan.sh --all-history
-gh auth status >/dev/null
-
-if git remote get-url origin >/dev/null 2>&1; then
-  echo "Remote origin already exists; no other repository will be created."
-else
-  if [ -z "$REPO_NAME" ]; then
-    REPO_NAME=$(basename "$PWD" | tr ' ' '-')
-  fi
-  echo "Creating private GitHub repository: $REPO_NAME"
-  gh repo create "$REPO_NAME" --private --source=. --remote=origin
+if ! git remote get-url origin >/dev/null 2>&1; then
+  echo "Creating the declared private GitHub repository."
+  GH_HOST=github.com gh repo create "$DECLARED" --private --source=. --remote=origin >/dev/null
 fi
-
-SICHTBARKEIT=$(gh repo view --json visibility --jq '.visibility')
-if [ "$SICHTBARKEIT" != "PRIVATE" ]; then
-  echo "ERROR: Remote visibility is '$SICHTBARKEIT', expected PRIVATE."
-  exit 1
-fi
-echo "✔ Remote visibility confirmed: PRIVATE"
+python3 -B scripts/repository_target.py --private
 
 if [ "$PUSH" -eq 1 ]; then
   exec ./scripts/publish.sh

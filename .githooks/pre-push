@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+python3 -B scripts/repository_target.py --hook "$1" "$2"
 "$ROOT/scripts/security-scan.sh" --working-tree
-exec "$ROOT/scripts/security-scan.sh" --history
+exec "$ROOT/scripts/security-scan.sh" --all-history

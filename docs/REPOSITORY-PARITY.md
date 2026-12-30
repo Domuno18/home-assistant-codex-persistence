@@ -42,3 +42,22 @@ incorrect line identity, dirty release candidates and symlink rejection.
 The release gate is mandatory for maintainers of these two lines. A downstream
 single-repository fork must deliberately adapt its own publication policy;
 ordinary installation from a source archive does not require either checkout.
+
+## Destination verification
+
+The public checkout carries its declared public identity only. The comparison
+reads the other identity from the private checkout and rejects any appearance
+of that name in public file names or content before comparing provenance. The
+public origin line must match the neutral approved wording. Each historical
+release URL must match the owner and repository of its own line. Error output
+withholds paths and contents.
+
+A clean release comparison requires one matching origin per checkout. Install
+the maintainer hooks with `git config --local core.hooksPath .githooks` on
+both publishing checkouts. Run `python3 scripts/repository_target.py` from
+each one. The verifier checks the effective fetch and push URLs and asks
+GitHub for that exact repository's name, owner and visibility. A missing or
+ambiguous response blocks publication. The pre-push hook checks the actual
+destination, each selected ref and incoming project identity changes.
+It requires authenticated GitHub CLI access
+for the selected target. Keep the two Git histories separate.

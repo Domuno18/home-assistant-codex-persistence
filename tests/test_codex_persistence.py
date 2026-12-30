@@ -107,6 +107,8 @@ seen_connect_timeout=no
 seen_max_time=no
 seen_retry=no
 seen_config=no
+seen_size=no
+seen_status=no
 method=GET
 url=
 data_source=
@@ -142,6 +144,16 @@ do
             seen_retry=yes
             shift 2
             ;;
+        --max-filesize)
+            [ "${2:-}" = "1048576" ] || exit 93
+            seen_size=yes
+            shift 2
+            ;;
+        --write-out)
+            [ "${2:-}" = "%{http_code}" ] || exit 93
+            seen_status=yes
+            shift 2
+            ;;
         --config)
             [ "${2:-}" = "-" ] || exit 93
             seen_config=yes
@@ -169,7 +181,7 @@ done
 for required in \
     "$seen_silent" "$seen_show_error" "$seen_fail" "$seen_noproxy" \
     "$seen_proto" "$seen_no_location" "$seen_connect_timeout" \
-    "$seen_max_time" "$seen_retry" "$seen_config"
+    "$seen_max_time" "$seen_retry" "$seen_config" "$seen_size" "$seen_status"
 do
     [ "$required" = yes ] || exit 95
 done
@@ -194,7 +206,8 @@ case "$method:$url" in
                  .init_commands += ["echo concurrent"]'                 "$state" > "$state.tmp" || exit 99
             mv "$state.tmp" "$state" || exit 99
         fi
-        jq -c '{result:"ok",data:{options:.}}' "$state"
+        jq -c --argjson app "${HACP_TEST_APP_INFO:-null}" \
+            '{result:"ok",data:($app + {options:.})}' "$state"
         ;;
     POST:http://supervisor/addons/self/options)
         [ "$data_source" = "@/proc/self/fd/3" ] || exit 100
@@ -209,6 +222,7 @@ case "$method:$url" in
         ;;
     *) exit 102 ;;
 esac
+printf %s "${HACP_TEST_HTTP_STATUS:-200}"
 """
 
 
@@ -390,7 +404,7 @@ exec {real_jq} "$@"
         environment = {
             key: value
             for key, value in os.environ.items()
-            if not key.startswith("HACP_") and key != "SUPERVISOR_TOKEN"
+            if not key.startswith("HACP_") and key not in {"SUPERVISOR_TOKEN", "HASSIO_TOKEN", "SUPERVISOR_SOCKET"}
         }
         environment.update(
             {

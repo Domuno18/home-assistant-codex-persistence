@@ -42,3 +42,13 @@ AP-300/AP-400 cover TC-029/030 and the existing remote regressions; AP-400/AP-50
 separate TC-031 smartphone observations from native status and home checks.
 Fresh candidate validation passed; subsequent release and deployment evidence is recorded
 in [BETA-5-ACCEPTANCE.md](BETA-5-ACCEPTANCE.md).
+
+## Update compatibility and support
+
+AP-600 delivers the Supervisor adapter (US-005, REQ-I-008, DOM-R-023).
+AP-610 delivers read-only diagnostics (US-005, REQ-O-008, DOM-R-024).
+AP-620 covers the release boundary (US-006, REQ-S-004, DOM-R-025).
+The evidence matrix maps each work package to its tests.
+
+AP-630 covers the publication repairs identified in the candidate review
+(US-006, REQ-S-005, DOM-R-026, AC-024, TC-036).
